@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { tituloPagina } from "@/lib/metadata";
 import { listaPaises } from "@/lib/paises";
-import MiEspacio from "@/components/MiEspacio";
+import AccesoMiEspacio from "@/components/AccesoMiEspacio";
 
 // Es un área privada: no debe aparecer en los buscadores.
 export function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
@@ -26,12 +26,17 @@ export default async function MiEspacioPagina({
       <h1 className="mb-8 text-center font-editorial text-3xl text-oscuro sm:text-5xl">
         {t.miEspacio.titulo}
       </h1>
-      <MiEspacio
+      <AccesoMiEspacio
         lang={lang}
         t={t.miEspacio}
         etapas={t.marca.etapas}
         paises={listaPaises(lang)}
         idiomas={t.agenda.form.idiomas}
+        atenciones={t.servicios.tipos.items.map((item, n) => ({
+          id: ["individual", "pareja", "familiar", "migrantes"][n],
+          texto: item.titulo,
+        }))}
+        especialidades={Object.entries(t.especialidades).map(([id, texto]) => ({ id, texto }))}
       />
     </main>
   );

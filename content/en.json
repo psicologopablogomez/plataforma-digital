@@ -522,13 +522,22 @@
   },
   "miEspacio": {
     "titulo": "My space",
-    "banner": "Sample data: this is how your space will look. Your real information will appear once accounts are connected.",
+    "banner": "Sample data: this is how your space will look. Your real information will appear once we connect your appointments and membership.",
     "acceso": {
       "titulo": "Enter your space",
-      "texto": "Sign in with your email to see your appointments, your process and your materials.",
+      "texto": "Sign in with your email and password to see your appointments, your process and your materials.",
       "correo": "Email",
-      "boton": "Enter",
-      "demo": "Test version: no email is sent. You enter a view with sample data."
+      "clave": "Password",
+      "boton": "Sign in",
+      "entrando": "Signing in…",
+      "verEjemplo": "See a sample view",
+      "errores": {
+        "credenciales": "The email and password don't match. Check them and try again.",
+        "confirmar": "Your email still needs to be confirmed. Check your inbox.",
+        "intentos": "Too many attempts. Wait a few minutes and try again.",
+        "otro": "We couldn't sign you in. Please try again in a moment.",
+        "noListo": "Sign-in is not available right now. You can see the sample view."
+      }
     },
     "salir": "Sign out",
     "saludo": "Hello",
@@ -606,6 +615,53 @@
       "guardar": "Save changes",
       "prueba": "Test version: changes are not saved.",
       "guardado": "Done. In this test version your changes were not saved."
+    },
+    "cargando": "Loading your space…",
+    "sinRol": {
+      "titulo": "Your account is almost ready",
+      "texto": "It doesn't have a role yet. Write to us at contacto@senderomente.com and we'll activate it."
+    },
+    "roles": {
+      "miembro": "Member",
+      "profesional": "Health professional",
+      "superadministrador": "Super administrator"
+    },
+    "pro": {
+      "saludo": "Hello",
+      "errorDatos": "We couldn't load this information. Please reload the page in a moment.",
+      "pestanas": {
+        "calendario": "Calendar",
+        "pacientes": "Assigned patients",
+        "perfil": "My profile"
+      },
+      "calendario": {
+        "anterior": "Previous",
+        "siguiente": "Next",
+        "hoy": "Today",
+        "proximas": "Appointments this month",
+        "vacio": "You have no appointments this month. Booked appointments will appear here once we connect Cal.com.",
+        "sinNombre": "Patient without a name",
+        "nota": "Your available hours are set up in Cal.com.",
+        "abrirCal": "Open Cal.com"
+      },
+      "pacientes": {
+        "titulo": "Assigned patients",
+        "vacio": "You have no assigned patients yet. When someone is assigned to you, they will appear here.",
+        "desde": "Assigned on",
+        "nota": "You only see their name and email. Clinical notes are not stored on this platform."
+      },
+      "perfil": {
+        "titulo": "My professional profile",
+        "nombre": "Display name",
+        "atencionesTitulo": "Types of care you offer",
+        "atencionesAyuda": "Tick the types of care you provide.",
+        "especialidadesTitulo": "Areas of specialty",
+        "especialidadesAyuda": "Tick the topics you support people with.",
+        "guardar": "Save changes",
+        "guardando": "Saving…",
+        "guardado": "Done, your changes are saved.",
+        "error": "We couldn't save. Please try again."
+      }
     }
   },
   "inicio": {
@@ -948,7 +1004,7 @@
   },
   "textosLegales": {
     "borrador": "Draft under legal review. It may change before the final version.",
-    "actualizado": "Last updated: 28 November 2026",
+    "actualizado": "Last updated: 2 December 2026",
     "relacionados": "Related documents",
     "documentos": {
       "aviso-de-privacidad": {
@@ -974,14 +1030,15 @@
               "Whatever you choose to tell us about your reason for seeking help (optional).",
               "Data about your appointments and payments. Stripe processes payments: we never see or store your card details.",
               "Data about your psychological process (clinical record), kept outside this website.",
-              "Basic technical data logged by the website host, and two cookies: one remembers your language and the other avoids showing you the quiz again for 24 hours."
+              "Your My space account details: email, name and role on the platform. The password is stored encrypted by Supabase; we never see it.",
+              "Basic technical data logged by the website host and three kinds of cookies: one remembers your language, another avoids showing you the quiz again for 24 hours and, only if you sign in, session cookies needed to keep you signed in."
             ],
             "cierre": []
           },
           {
             "titulo": "3. What we don't keep",
             "texto": [
-              "Your answers to the orientation quiz and the traffic-light check-ins are not saved or sent. In this version, the website forms do not store what you type; your data is handled when you book, pay, write to us or sign the consent form."
+              "Your answers to the orientation quiz and the traffic-light check-ins are not saved or sent. In this version, the website forms do not store what you type; your data is handled when you book, pay, write to us, sign the consent form or we create your sign-in account."
             ],
             "lista": [],
             "cierre": []
@@ -1002,7 +1059,8 @@
               "Managing payments and membership.",
               "Providing psychological care and keeping the clinical record.",
               "Answering your questions and registering you for workshops when you ask.",
-              "Meeting legal obligations and acting when there is a risk to your life or someone else's."
+              "Meeting legal obligations and acting when there is a risk to your life or someone else's.",
+              "Creating and protecting your My space sign-in account."
             ],
             "cierre": [
               "We don't sell your data or use it for third-party advertising."
@@ -1026,7 +1084,8 @@
               "Cal.com (appointment booking).",
               "Stripe (payments).",
               "Google (email, calendar, video calls and consent form).",
-              "WhatsApp, by Meta (messages, if you choose to write to us)."
+              "WhatsApp, by Meta (messages, if you choose to write to us).",
+              "Supabase (sign-in accounts and the My space database)."
             ],
             "cierre": [
               "Each provider also applies its own privacy policy. By accepting this notice you authorize these transfers as far as needed to provide the service."
@@ -1035,7 +1094,7 @@
           {
             "titulo": "8. How long we keep it",
             "texto": [
-              "Contact and appointment data are kept as long as needed for the service or required by law. The clinical record is kept for at least 15 years after the last session, under Colombian rules (Resolution 839 of 2017)."
+              "Contact and appointment data are kept as long as needed for the service or required by law. The clinical record is kept for at least 15 years after the last session, under Colombian rules (Resolution 839 of 2017). Your account data is kept while you keep it active."
             ],
             "lista": [],
             "cierre": []
@@ -1313,7 +1372,8 @@
               "To keep your session link safe and not share it.",
               "Not to record or share sessions without written permission.",
               "To treat the people in the service with respect.",
-              "Not to use the site for illegal activities or try to affect how it works or its security."
+              "Not to use the site for illegal activities or try to affect how it works or its security.",
+              "To look after your password and not share it."
             ],
             "cierre": []
           },
@@ -1328,7 +1388,7 @@
           {
             "titulo": "8. My space",
             "texto": [
-              "The “My space” area is a test version: it shows sample data and does not save changes."
+              "Email-and-password sign-in to “My space” already works for the accounts we create. While we finish this area, some features show sample data."
             ],
             "lista": [],
             "cierre": []

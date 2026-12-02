@@ -57,15 +57,19 @@ export default function MiEspacio({
   etapas,
   paises,
   idiomas,
+  correo,
+  demo,
+  alSalir,
 }: {
   lang: Locale;
   t: Dictionary["miEspacio"];
   etapas: string[];
   paises: { principales: Pais[]; otros: Pais[] };
   idiomas: { es: string; en: string };
+  correo: string;
+  demo: boolean;
+  alSalir: () => void;
 }) {
-  const [dentro, setDentro] = useState(false);
-  const [correo, setCorreo] = useState("");
   const [pestana, setPestana] = useState<Pestana>("inicio");
   const [ahora, setAhora] = useState<Date | null>(null);
   const [zona, setZona] = useState("");
@@ -102,41 +106,6 @@ export default function MiEspacio({
 
   const pestanas = Object.keys(t.pestanas) as Pestana[];
 
-  // ---------- Pantalla de acceso ----------
-  if (!dentro) {
-    return (
-      <div className="mx-auto max-w-md rounded-2xl border border-oscuro/10 bg-white p-8 shadow-sm">
-        <h2 className="text-xl font-bold text-oscuro">{t.acceso.titulo}</h2>
-        <p className="mt-2 text-texto/80">{t.acceso.texto}</p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setDentro(true);
-          }}
-          className="mt-6 flex flex-col gap-4"
-        >
-          <label className={etiqueta}>
-            {t.acceso.correo}
-            <input
-              required
-              type="email"
-              autoComplete="email"
-              value={correo}
-              onChange={(e) => setCorreo(e.target.value)}
-              className={campo}
-            />
-          </label>
-          <p className="rounded-xl bg-naranja/15 p-3 text-sm font-medium text-oscuro">
-            {t.acceso.demo}
-          </p>
-          <button type="submit" className={estilosBoton("principal", "self-start")}>
-            {t.acceso.boton}
-          </button>
-        </form>
-      </div>
-    );
-  }
-
   // ---------- Panel ----------
   const tomadas = DIAS_SESIONES_PASADAS.length;
   const maxSemana = Math.max(...SESIONES_POR_SEMANA, 1);
@@ -153,14 +122,11 @@ export default function MiEspacio({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold text-oscuro">
-          {t.saludo}, {t.nombreEjemplo}
+          {t.saludo}, {demo ? t.nombreEjemplo : correo}
         </h2>
         <button
           type="button"
-          onClick={() => {
-            setDentro(false);
-            setPestana("inicio");
-          }}
+          onClick={alSalir}
           className="text-sm font-semibold text-azul hover:text-oscuro hover:underline"
         >
           {t.salir}

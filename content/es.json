@@ -522,13 +522,22 @@
   },
   "miEspacio": {
     "titulo": "Mi espacio",
-    "banner": "Datos de ejemplo: así se verá tu espacio. Tu información real aparecerá cuando conectemos las cuentas.",
+    "banner": "Datos de ejemplo: así se verá tu espacio. Tu información real aparecerá cuando conectemos tus citas y tu membresía.",
     "acceso": {
       "titulo": "Entra a tu espacio",
-      "texto": "Accede con tu correo para ver tus citas, tu proceso y tus materiales.",
+      "texto": "Accede con tu correo y tu contraseña para ver tus citas, tu proceso y tus materiales.",
       "correo": "Correo",
+      "clave": "Contraseña",
       "boton": "Entrar",
-      "demo": "Versión de prueba: no se envía ningún correo. Entras a una vista con datos de ejemplo."
+      "entrando": "Entrando…",
+      "verEjemplo": "Ver una vista de ejemplo",
+      "errores": {
+        "credenciales": "El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.",
+        "confirmar": "Falta confirmar tu correo. Revisa tu bandeja de entrada.",
+        "intentos": "Hubo demasiados intentos. Espera unos minutos e inténtalo otra vez.",
+        "otro": "No pudimos iniciar tu sesión. Inténtalo de nuevo en un momento.",
+        "noListo": "El acceso todavía no está disponible en este momento. Puedes ver la vista de ejemplo."
+      }
     },
     "salir": "Salir",
     "saludo": "Hola",
@@ -606,6 +615,53 @@
       "guardar": "Guardar cambios",
       "prueba": "Versión de prueba: los cambios no se guardan.",
       "guardado": "Listo. En esta versión de prueba tus cambios no se guardaron."
+    },
+    "cargando": "Cargando tu espacio…",
+    "sinRol": {
+      "titulo": "Tu cuenta está casi lista",
+      "texto": "Todavía no tiene un rol asignado. Escríbenos a contacto@senderomente.com y la activamos."
+    },
+    "roles": {
+      "miembro": "Miembro",
+      "profesional": "Profesional de salud",
+      "superadministrador": "Superadministrador"
+    },
+    "pro": {
+      "saludo": "Hola",
+      "errorDatos": "No pudimos cargar esta información. Recarga la página en un momento.",
+      "pestanas": {
+        "calendario": "Calendario",
+        "pacientes": "Pacientes asignados",
+        "perfil": "Mi perfil"
+      },
+      "calendario": {
+        "anterior": "Anterior",
+        "siguiente": "Siguiente",
+        "hoy": "Hoy",
+        "proximas": "Citas de este mes",
+        "vacio": "No tienes citas este mes. Las citas agendadas aparecerán aquí cuando conectemos Cal.com.",
+        "sinNombre": "Paciente sin nombre",
+        "nota": "Tus horarios disponibles se configuran en Cal.com.",
+        "abrirCal": "Abrir Cal.com"
+      },
+      "pacientes": {
+        "titulo": "Pacientes asignados",
+        "vacio": "Todavía no tienes pacientes asignados. Cuando se te asigne alguien, aparecerá aquí.",
+        "desde": "Asignado el",
+        "nota": "Solo ves el nombre y el correo. Las notas clínicas no se guardan en esta plataforma."
+      },
+      "perfil": {
+        "titulo": "Mi perfil profesional",
+        "nombre": "Nombre para mostrar",
+        "atencionesTitulo": "Atenciones que ofreces",
+        "atencionesAyuda": "Marca los tipos de atención que das.",
+        "especialidadesTitulo": "Áreas de especialidad",
+        "especialidadesAyuda": "Marca los temas en los que acompañas.",
+        "guardar": "Guardar cambios",
+        "guardando": "Guardando…",
+        "guardado": "Listo, tus cambios quedaron guardados.",
+        "error": "No pudimos guardar. Inténtalo de nuevo."
+      }
     }
   },
   "inicio": {
@@ -948,7 +1004,7 @@
   },
   "textosLegales": {
     "borrador": "Borrador en revisión legal. Puede cambiar antes de su versión definitiva.",
-    "actualizado": "Última actualización: 28 de noviembre de 2026",
+    "actualizado": "Última actualización: 2 de diciembre de 2026",
     "relacionados": "Documentos relacionados",
     "documentos": {
       "aviso-de-privacidad": {
@@ -974,14 +1030,15 @@
               "Lo que quieras contarnos sobre tu motivo de consulta (es opcional).",
               "Datos de tus citas y pagos. Los pagos los procesa Stripe: nosotros no vemos ni guardamos los datos de tu tarjeta.",
               "Datos de tu proceso psicológico (historia clínica), que se guardan fuera de este sitio web.",
-              "Datos técnicos básicos que registra el alojamiento del sitio, y dos cookies: una recuerda tu idioma y otra evita mostrarte de nuevo el test durante 24 horas."
+              "Datos de tu cuenta de acceso a Mi espacio: correo, nombre y rol en la plataforma. La contraseña la guarda Supabase de forma cifrada; nosotros no la vemos.",
+              "Datos técnicos básicos que registra el alojamiento del sitio y tres tipos de cookies: una recuerda tu idioma, otra evita mostrarte de nuevo el test durante 24 horas y, solo si inicias sesión, unas cookies de sesión necesarias para mantenerte conectado."
             ],
             "cierre": []
           },
           {
             "titulo": "3. Qué no guardamos",
             "texto": [
-              "Las respuestas del test de orientación y de los chequeos con semáforo no se guardan ni se envían. En esta versión, los formularios del sitio no almacenan lo que escribes; tus datos se tratan cuando agendas, pagas, nos escribes o firmas el consentimiento."
+              "Las respuestas del test de orientación y de los chequeos con semáforo no se guardan ni se envían. En esta versión, los formularios del sitio no almacenan lo que escribes; tus datos se tratan cuando agendas, pagas, nos escribes, firmas el consentimiento o creamos tu cuenta de acceso."
             ],
             "lista": [],
             "cierre": []
@@ -1002,7 +1059,8 @@
               "Gestionar los pagos y la membresía.",
               "Prestar la atención psicológica y llevar la historia clínica.",
               "Responder tus preguntas e inscribirte en talleres cuando lo pidas.",
-              "Cumplir obligaciones legales y actuar ante un riesgo para tu vida o la de otras personas."
+              "Cumplir obligaciones legales y actuar ante un riesgo para tu vida o la de otras personas.",
+              "Crear y proteger tu cuenta de acceso a Mi espacio."
             ],
             "cierre": [
               "No vendemos tus datos ni los usamos para publicidad de terceros."
@@ -1026,7 +1084,8 @@
               "Cal.com (agenda de citas).",
               "Stripe (pagos).",
               "Google (correo, calendario, videollamadas y formulario de consentimiento).",
-              "WhatsApp, de Meta (mensajes, si decides escribirnos)."
+              "WhatsApp, de Meta (mensajes, si decides escribirnos).",
+              "Supabase (cuentas de acceso y base de datos de Mi espacio)."
             ],
             "cierre": [
               "Cada proveedor aplica además su propia política de privacidad. Al aceptar este aviso autorizas estas transferencias en la medida necesaria para prestarte el servicio."
@@ -1035,7 +1094,7 @@
           {
             "titulo": "8. Cuánto tiempo los conservamos",
             "texto": [
-              "Los datos de contacto y de citas se conservan mientras sean necesarios para el servicio o lo exija la ley. La historia clínica se conserva como mínimo 15 años desde la última atención, según la norma colombiana (Resolución 839 de 2017)."
+              "Los datos de contacto y de citas se conservan mientras sean necesarios para el servicio o lo exija la ley. La historia clínica se conserva como mínimo 15 años desde la última atención, según la norma colombiana (Resolución 839 de 2017). Los datos de tu cuenta se conservan mientras la mantengas activa."
             ],
             "lista": [],
             "cierre": []
@@ -1313,7 +1372,8 @@
               "Cuidar el enlace de tu sesión y no compartirlo.",
               "No grabar ni difundir las sesiones sin autorización escrita.",
               "Tratar con respeto a las personas del servicio.",
-              "No usar el sitio para actividades ilegales ni intentar afectar su funcionamiento o seguridad."
+              "No usar el sitio para actividades ilegales ni intentar afectar su funcionamiento o seguridad.",
+              "Cuidar tu contraseña y no compartirla."
             ],
             "cierre": []
           },
@@ -1328,7 +1388,7 @@
           {
             "titulo": "8. Mi espacio",
             "texto": [
-              "El área “Mi espacio” se encuentra en versión de prueba: muestra datos de ejemplo y no guarda cambios."
+              "El acceso con correo y contraseña a “Mi espacio” ya funciona para las cuentas que creamos. Mientras terminamos esta área, algunas funciones muestran datos de ejemplo."
             ],
             "lista": [],
             "cierre": []
