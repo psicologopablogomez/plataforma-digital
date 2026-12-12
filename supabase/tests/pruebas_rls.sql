@@ -1,0 +1,201 @@
+-- Pruebas de las reglas de seguridad (RLS) de Senderomente.
+-- Cómo usarlo: Supabase > SQL Editor > New query > pegar todo > Run.
+--
+-- NO modifica tus datos: crea personas de prueba, las prueba como si fueran cada rol y al final
+-- provoca un error a propósito para que todo se deshaga. El informe aparece en el mensaje de error:
+-- cada línea dice OK o FALLA. Si hay alguna FALLA, copia el informe completo.
+-- Se puede correr las veces que quieras. Corre DESPUÉS de las migraciones de supabase/migrations.
+
+do $$
+declare
+  a  uuid := '00000000-0000-0000-0000-0000000000a1'; -- superadministrador + profesional
+  p1 uuid := '00000000-0000-0000-0000-0000000000b1'; -- profesional 1
+  p2 uuid := '00000000-0000-0000-0000-0000000000b2'; -- profesional 2
+  x  uuid := '00000000-0000-0000-0000-0000000000c1'; -- paciente de p1
+  y  uuid := '00000000-0000-0000-0000-0000000000c2'; -- paciente de p2
+  z  uuid := '00000000-0000-0000-0000-0000000000d1'; -- paciente sin asignar (para eliminar)
+  c1 uuid := '00000000-0000-0000-0000-0000000000e1'; -- cita de p1 con x
+  c2 uuid := '00000000-0000-0000-0000-0000000000e2'; -- cita de p2 con y
+  n int;
+  ok boolean;
+  rol_txt text;
+  r text := '';
+  fallas int;
+begin
+  -- ===== Datos de prueba (como administrador de la base de datos) =====
+  insert into auth.users (id, email) values
+    (a, 'a@prueba.test'), (p1, 'p1@prueba.test'), (p2, 'p2@prueba.test'),
+    (x, 'x@prueba.test'), (y, 'y@prueba.test'), (z, 'z@prueba.test');
+  -- El disparador crea los perfiles como "paciente". Se ascienden desde aquí (permitido).
+  update public.perfiles set rol_principal = 'superadministrador', roles_adicionales = '{profesional}' where id = a;
+  update public.perfiles set rol_principal = 'profesional' where id in (p1, p2);
+  insert into public.asignaciones (profesional_id, paciente_id) values (p1, x), (p2, y);
+  insert into public.citas (id, profesional_id, paciente_id, inicio, fin) values
+    (c1, p1, x, now() + interval '1 day', now() + interval '1 day 50 minutes'),
+    (c2, p2, y, now() + interval '2 days', now() + interval '2 days 50 minutes');
+
+  select count(*) into n from public.perfiles where id in (a, p1, p2, x, y, z);
+  r := r || case when n = 6 then 'OK    ' else 'FALLA ' end || 'el disparador crea un perfil por cada usuario (' || n || E' de 6)\n';
+
+  -- ===== Sin sesión (anon) =====
+  set local role anon;
+  ok := false;
+  begin perform count(*) from public.perfiles; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'sin sesión no se puede leer perfiles\n';
+  ok := false;
+  begin perform count(*) from public.citas; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'sin sesión no se puede leer citas\n';
+  ok := false;
+  begin perform count(*) from public.roles_pendientes; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'sin sesión no se puede leer roles_pendientes\n';
+  ok := false;
+  begin ok := public.ping(); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'sin sesión sí funciona ping()\n';
+  reset role;
+
+  -- ===== Paciente X =====
+  perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.perfiles;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo su propio perfil (' || n || E')\n';
+  select count(*) into n from public.citas;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo sus citas (' || n || E')\n';
+  select count(*) into n from public.asignaciones;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo su asignación (' || n || E')\n';
+  begin update public.perfiles set rol_principal = 'superadministrador' where id = x; exception when others then null; end;
+  begin update public.perfiles set roles_adicionales = '{superadministrador}' where id = x; exception when others then null; end;
+  update public.perfiles set nombre = 'Paciente X' where id = x;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente puede cambiar su propio nombre\n';
+  update public.perfiles set nombre = 'hackeado' where id = y;
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el paciente NO puede cambiar el nombre de otro\n';
+  ok := false;
+  begin insert into public.asignaciones (profesional_id, paciente_id) values (p2, x); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede crearse asignaciones\n';
+  ok := false;
+  begin insert into public.citas (profesional_id, paciente_id, inicio, fin) values (p1, x, now(), now() + interval '1 hour'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede crear citas\n';
+  ok := false;
+  begin perform public.cambiar_roles(x, 'superadministrador'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede usar cambiar_roles()\n';
+  ok := false;
+  begin perform public.eliminar_usuario(z); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede usar eliminar_usuario()\n';
+  ok := false;
+  begin insert into public.perfiles (id, correo) values (gen_random_uuid(), 'otro@prueba.test'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede crear perfiles\n';
+  reset role;
+  select rol_principal::text into rol_txt from public.perfiles where id = x;
+  r := r || case when rol_txt = 'paciente' then 'OK    ' else 'FALLA ' end || E'el rol del paciente sigue siendo paciente\n';
+  select count(*) into n from public.perfiles where id = x and cardinality(roles_adicionales) = 0;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente no se agregó roles adicionales\n';
+
+  -- ===== Profesional P1 =====
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.perfiles where id = x;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional ve a su paciente\n';
+  select count(*) into n from public.perfiles where id in (y, a, p2);
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || 'el profesional NO ve a pacientes ni personas ajenas (' || n || E')\n';
+  select count(*) into n from public.citas;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el profesional ve solo sus citas (' || n || E')\n';
+  select count(*) into n from public.asignaciones;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el profesional ve solo sus asignaciones (' || n || E')\n';
+  ok := true;
+  begin insert into public.citas (profesional_id, paciente_id, inicio, fin) values (p1, x, now() + interval '3 days', now() + interval '3 days 1 hour'); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional puede crear una cita con su paciente\n';
+  ok := false;
+  begin insert into public.citas (profesional_id, paciente_id, inicio, fin) values (p1, y, now(), now() + interval '1 hour'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede crear citas con pacientes de otro\n';
+  ok := false;
+  begin insert into public.citas (profesional_id, paciente_id, inicio, fin) values (p2, x, now(), now() + interval '1 hour'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede crear citas a nombre de otro profesional\n';
+  update public.citas set estado = 'realizada' where id = c1;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional puede cambiar el estado de su cita\n';
+  update public.citas set estado = 'realizada' where id = c2;
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO puede cambiar citas ajenas\n';
+  ok := false;
+  begin update public.citas set paciente_id = y where id = c1; exception when others then ok := true; end;
+  get diagnostics n = row_count;
+  r := r || case when ok or n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO puede pasar su cita a un paciente ajeno\n';
+  delete from public.citas where id = c1;
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO puede borrar citas\n';
+  update public.perfiles set nombre = 'Nombre editado' where id = x;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional puede editar el nombre de su paciente\n';
+  update public.perfiles set nombre = 'hackeado' where id = y;
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO puede editar a pacientes ajenos\n';
+  begin update public.perfiles set rol_principal = 'superadministrador' where id = p1; exception when others then null; end;
+  ok := false;
+  begin insert into public.asignaciones (profesional_id, paciente_id) values (p1, y); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede asignarse pacientes\n';
+  ok := false;
+  begin perform public.eliminar_usuario(x); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede eliminar cuentas\n';
+  ok := false;
+  begin perform public.cambiar_roles(x, 'profesional'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede cambiar roles\n';
+  ok := true;
+  begin insert into public.perfiles_profesionales (id, atenciones) values (p1, '{individual}'); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional puede crear su propio perfil profesional\n';
+  ok := false;
+  begin insert into public.perfiles_profesionales (id, atenciones) values (p2, '{individual}'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede crear el perfil profesional de otro\n';
+  delete from public.asignaciones where profesional_id = p1 and paciente_id = x;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional puede desvincular a su paciente\n';
+  ok := false;
+  begin insert into public.citas (profesional_id, paciente_id, inicio, fin) values (p1, x, now(), now() + interval '1 hour'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'tras desvincular, ya no puede crear citas con ese paciente\n';
+  reset role;
+  select rol_principal::text into rol_txt from public.perfiles where id = p1;
+  r := r || case when rol_txt = 'profesional' then 'OK    ' else 'FALLA ' end || E'el rol del profesional sigue siendo profesional\n';
+
+  -- ===== Superadministrador A (con rol profesional adicional) =====
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.perfiles where id in (a, p1, p2, x, y, z);
+  r := r || case when n = 6 then 'OK    ' else 'FALLA ' end || 'el superadministrador ve todos los perfiles (' || n || E' de 6)\n';
+  select count(*) into n from public.citas where id in (c1, c2);
+  r := r || case when n = 2 then 'OK    ' else 'FALLA ' end || 'el superadministrador ve todas las citas (' || n || E' de 2)\n';
+  ok := true;
+  begin insert into public.asignaciones (profesional_id, paciente_id) values (p1, y); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el superadministrador puede crear asignaciones\n';
+  update public.citas set estado = 'cancelada' where id = c2;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el superadministrador puede editar citas de cualquiera\n';
+  update public.perfiles set nombre = 'Editado por admin' where id = y;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el superadministrador puede editar el nombre de cualquiera\n';
+  ok := true;
+  begin perform public.cambiar_roles(y, 'profesional', '{paciente}'); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el superadministrador puede cambiar roles de otros\n';
+  ok := false;
+  begin perform public.cambiar_roles(a, 'paciente'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el superadministrador NO puede cambiar su propio rol\n';
+  ok := false;
+  begin perform public.eliminar_usuario(a); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el superadministrador NO puede eliminarse a sí mismo\n';
+  ok := false;
+  begin update public.perfiles set rol_principal = 'paciente' where id = a; exception when others then ok := true; end;
+  get diagnostics n = row_count;
+  r := r || case when ok or n = 0 then 'OK    ' else 'FALLA ' end || E'ni siquiera el superadministrador cambia roles por la vía directa\n';
+  ok := true;
+  begin perform public.eliminar_usuario(z); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el superadministrador puede eliminar una cuenta\n';
+  reset role;
+  select count(*) into n from public.perfiles where id = z;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'la cuenta eliminada desapareció\n';
+  select count(*) into n from public.perfiles where id = y and rol_principal = 'profesional' and roles_adicionales = '{paciente}';
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'cambiar_roles dejó los roles esperados\n';
+
+  -- ===== Informe =====
+  fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;
+  -- El error deshace todo lo creado arriba; el informe va en el mensaje.
+  raise exception E'\n===== INFORME DE PRUEBAS (se deshizo todo) =====\nFALLAS: %\n\n%', fallas, r;
+end $$;

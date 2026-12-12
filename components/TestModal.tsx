@@ -13,7 +13,7 @@ const HORAS_SIN_VOLVER = 24; // tras verlo, no vuelve a salir solo en este naveg
 const SEGUNDOS_PARA_APARECER = 8;
 
 // Páginas donde NO debe salir solo: la persona está reservando o en su área privada.
-const RUTAS_SIN_AVISO = /\/(agenda|mi-espacio|pago-ok)(\/|$)/;
+const RUTAS_SIN_AVISO = /\/(agenda|mi-espacio|ingresar|registro|profesional|admin|pago-ok)(\/|$)/;
 
 // Se recuerda con una cookie (dura entre pestañas y visitas), y además en memoria
 // mientras la página siga abierta, por si el navegador bloquea las cookies.

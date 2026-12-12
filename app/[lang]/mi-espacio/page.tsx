@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { requerirRol } from "@/lib/auth";
+import { cerrarSesion } from "@/lib/acciones";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { tituloPagina } from "@/lib/metadata";
 import { listaPaises } from "@/lib/paises";
-import AccesoMiEspacio from "@/components/AccesoMiEspacio";
+import MiEspacio from "@/components/MiEspacio";
+import SelectorVista from "@/components/SelectorVista";
 
 // Es un área privada: no debe aparecer en los buscadores.
 export function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
@@ -12,6 +15,8 @@ export function generateMetadata({ params }: { params: Promise<{ lang: string }>
   } satisfies Metadata);
 }
 
+// Vista del paciente. Capa 1: proxy.ts (sin sesión → login). Capa 2: requerirRol (rol equivocado →
+// inicio). Capa 3: reglas RLS de Supabase.
 export default async function MiEspacioPagina({
   params,
 }: {
@@ -19,6 +24,7 @@ export default async function MiEspacioPagina({
 }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
+  const ctx = await requerirRol(lang, "paciente");
   const t = getDictionary(lang);
 
   return (
@@ -26,17 +32,16 @@ export default async function MiEspacioPagina({
       <h1 className="mb-8 text-center font-editorial text-3xl text-oscuro sm:text-5xl">
         {t.miEspacio.titulo}
       </h1>
-      <AccesoMiEspacio
+      <SelectorVista lang={lang} t={t.miEspacio} roles={ctx.roles} actual="paciente" />
+      <MiEspacio
         lang={lang}
         t={t.miEspacio}
         etapas={t.marca.etapas}
         paises={listaPaises(lang)}
         idiomas={t.agenda.form.idiomas}
-        atenciones={t.servicios.tipos.items.map((item, n) => ({
-          id: ["individual", "pareja", "familiar", "migrantes"][n],
-          texto: item.titulo,
-        }))}
-        especialidades={Object.entries(t.especialidades).map(([id, texto]) => ({ id, texto }))}
+        correo={ctx.correo}
+        demo={false}
+        alSalir={cerrarSesion.bind(null, lang)}
       />
     </main>
   );

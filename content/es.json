@@ -537,7 +537,9 @@
         "intentos": "Hubo demasiados intentos. Espera unos minutos e inténtalo otra vez.",
         "otro": "No pudimos iniciar tu sesión. Inténtalo de nuevo en un momento.",
         "noListo": "El acceso todavía no está disponible en este momento. Puedes ver la vista de ejemplo."
-      }
+      },
+      "registrar": "¿Aún no tienes cuenta? Créala aquí",
+      "olvido": "Si olvidaste tu contraseña, escríbenos a contacto@senderomente.com."
     },
     "salir": "Salir",
     "saludo": "Hola",
@@ -622,7 +624,7 @@
       "texto": "Todavía no tiene un rol asignado. Escríbenos a contacto@senderomente.com y la activamos."
     },
     "roles": {
-      "miembro": "Miembro",
+      "paciente": "Paciente",
       "profesional": "Profesional de salud",
       "superadministrador": "Superadministrador"
     },
@@ -660,7 +662,102 @@
         "guardar": "Guardar cambios",
         "guardando": "Guardando…",
         "guardado": "Listo, tus cambios quedaron guardados.",
-        "error": "No pudimos guardar. Inténtalo de nuevo."
+        "error": "No pudimos guardar. Inténtalo de nuevo.",
+        "otras": "Otras",
+        "otrasEtiqueta": "Otras áreas en las que acompañas",
+        "otrasAyuda": "Escríbelas separadas por comas. Al guardar cambios aparecerán en la lista para marcarlas o desmarcarlas.",
+        "otrasEtiquetaAtenciones": "Otras atenciones que ofreces",
+        "quitar": "Quitar de mi lista"
+      },
+      "citasGestion": {
+        "nueva": "Nueva cita",
+        "paciente": "Paciente",
+        "elegir": "Elige un paciente…",
+        "inicio": "Fecha y hora",
+        "duracion": "Duración (minutos)",
+        "crear": "Crear cita",
+        "creando": "Creando…",
+        "creada": "Cita creada.",
+        "sinPacientes": "Para crear una cita necesitas tener al menos un paciente asignado.",
+        "editar": "Editar",
+        "guardar": "Guardar",
+        "cancelar": "Cancelar",
+        "guardando": "Guardando…",
+        "error": "No pudimos guardar la cita. Revisa los datos e inténtalo de nuevo.",
+        "estado": "Estado",
+        "estados": {
+          "programada": "Programada",
+          "realizada": "Realizada",
+          "cancelada": "Cancelada",
+          "no_asistio": "No asistió"
+        }
+      },
+      "pacientesAcciones": {
+        "editarNombre": "Editar nombre",
+        "nombre": "Nombre del paciente",
+        "guardar": "Guardar",
+        "cancelar": "Cancelar",
+        "desvincular": "Desvincular",
+        "confirmar": "¿Desvincular a este paciente? Dejarás de verlo y de poder crearle citas. Sus citas pasadas se conservan.",
+        "si": "Sí, desvincular",
+        "error": "No pudimos completar la acción. Inténtalo de nuevo."
+      },
+      "nuevoPaciente": {
+        "titulo": "Dar de alta a un paciente",
+        "texto": "Le enviaremos una invitación por correo para que elija su contraseña. Quedará asignado a ti.",
+        "correo": "Correo del paciente",
+        "nombre": "Nombre (opcional)",
+        "boton": "Enviar invitación",
+        "enviando": "Enviando…",
+        "ok": "Invitación enviada. El paciente ya aparece en tu lista.",
+        "errores": {
+          "existe": "Ya existe una cuenta con ese correo.",
+          "invalido": "Revisa el correo: no parece válido.",
+          "noConfigurado": "El alta de pacientes todavía no está disponible. Avisa a quien administra la plataforma.",
+          "sinPermiso": "No tienes permiso para esta acción.",
+          "otro": "No pudimos enviar la invitación. Inténtalo de nuevo en un momento.",
+          "limite": "Por ahora no se pueden enviar más correos. Inténtalo de nuevo en un rato."
+        }
+      }
+    },
+    "registro": {
+      "titulo": "Crea tu cuenta",
+      "texto": "Crea tu cuenta de paciente para ver tus citas y tu proceso. Te enviaremos un correo para confirmarla.",
+      "correo": "Correo",
+      "clave": "Contraseña",
+      "claveAyuda": "Mínimo 8 caracteres.",
+      "boton": "Crear mi cuenta",
+      "creando": "Creando…",
+      "yaTengo": "¿Ya tienes cuenta? Entra aquí",
+      "listo": {
+        "titulo": "Revisa tu correo",
+        "texto": "Te enviamos un enlace para confirmar tu cuenta. Después de confirmarla, entra con tu correo y tu contraseña."
+      },
+      "errores": {
+        "existe": "Ya existe una cuenta con ese correo. Entra con tu contraseña.",
+        "claveDebil": "La contraseña es muy corta o muy fácil de adivinar. Usa al menos 8 caracteres.",
+        "intentos": "Hubo demasiados intentos. Espera unos minutos e inténtalo otra vez.",
+        "otro": "No pudimos crear tu cuenta. Inténtalo de nuevo en un momento.",
+        "noListo": "El registro todavía no está disponible en este momento."
+      }
+    },
+    "vista": {
+      "etiqueta": "Vista",
+      "cambiar": "Cambiar de vista"
+    },
+    "clave": {
+      "titulo": "Elige tu contraseña",
+      "texto": "Escribe la contraseña con la que vas a entrar a tu espacio.",
+      "nueva": "Nueva contraseña",
+      "ayuda": "Mínimo 8 caracteres.",
+      "repetir": "Repite la contraseña",
+      "boton": "Guardar contraseña",
+      "guardando": "Guardando…",
+      "errores": {
+        "corta": "La contraseña debe tener al menos 8 caracteres.",
+        "distinta": "Las dos contraseñas no coinciden.",
+        "igual": "Elige una contraseña distinta a la anterior.",
+        "otro": "No pudimos guardar tu contraseña. Inténtalo de nuevo."
       }
     }
   },

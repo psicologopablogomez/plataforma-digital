@@ -68,7 +68,7 @@ export default function MiEspacio({
   idiomas: { es: string; en: string };
   correo: string;
   demo: boolean;
-  alSalir: () => void;
+  alSalir: () => void | Promise<void>;
 }) {
   const [pestana, setPestana] = useState<Pestana>("inicio");
   const [ahora, setAhora] = useState<Date | null>(null);

@@ -22,7 +22,7 @@ const anclasServicios = ["individual", "pareja", "familiar", "migrantes"];
 const destinosPasos: { principal: "test" | string; secundaria?: string }[] = [
   { principal: "test", secundaria: "/agenda#escucha" },
   { principal: "/agenda" },
-  { principal: "/servicios#tarifas", secundaria: "/mi-espacio" },
+  { principal: "/servicios#tarifas", secundaria: "/ingresar" },
 ];
 
 export default async function Home({

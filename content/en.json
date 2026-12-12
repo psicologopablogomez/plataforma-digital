@@ -537,7 +537,9 @@
         "intentos": "Too many attempts. Wait a few minutes and try again.",
         "otro": "We couldn't sign you in. Please try again in a moment.",
         "noListo": "Sign-in is not available right now. You can see the sample view."
-      }
+      },
+      "registrar": "Don’t have an account yet? Create one here",
+      "olvido": "If you forgot your password, write to us at contacto@senderomente.com."
     },
     "salir": "Sign out",
     "saludo": "Hello",
@@ -622,7 +624,7 @@
       "texto": "It doesn't have a role yet. Write to us at contacto@senderomente.com and we'll activate it."
     },
     "roles": {
-      "miembro": "Member",
+      "paciente": "Patient",
       "profesional": "Health professional",
       "superadministrador": "Super administrator"
     },
@@ -660,7 +662,102 @@
         "guardar": "Save changes",
         "guardando": "Saving…",
         "guardado": "Done, your changes are saved.",
-        "error": "We couldn't save. Please try again."
+        "error": "We couldn't save. Please try again.",
+        "otras": "Other",
+        "otrasEtiqueta": "Other areas you work in",
+        "otrasAyuda": "Write them separated by commas. When you save, they will appear in the list so you can check or uncheck them.",
+        "otrasEtiquetaAtenciones": "Other types of care you offer",
+        "quitar": "Remove from my list"
+      },
+      "citasGestion": {
+        "nueva": "New appointment",
+        "paciente": "Patient",
+        "elegir": "Choose a patient…",
+        "inicio": "Date and time",
+        "duracion": "Duration (minutes)",
+        "crear": "Create appointment",
+        "creando": "Creating…",
+        "creada": "Appointment created.",
+        "sinPacientes": "To create an appointment you need at least one assigned patient.",
+        "editar": "Edit",
+        "guardar": "Save",
+        "cancelar": "Cancel",
+        "guardando": "Saving…",
+        "error": "We couldn’t save the appointment. Check the details and try again.",
+        "estado": "Status",
+        "estados": {
+          "programada": "Scheduled",
+          "realizada": "Completed",
+          "cancelada": "Cancelled",
+          "no_asistio": "No-show"
+        }
+      },
+      "pacientesAcciones": {
+        "editarNombre": "Edit name",
+        "nombre": "Patient name",
+        "guardar": "Save",
+        "cancelar": "Cancel",
+        "desvincular": "Unlink",
+        "confirmar": "Unlink this patient? You will stop seeing them and won’t be able to create appointments for them. Past appointments are kept.",
+        "si": "Yes, unlink",
+        "error": "We couldn’t complete that. Please try again."
+      },
+      "nuevoPaciente": {
+        "titulo": "Add a patient",
+        "texto": "We will email them an invitation to choose their password. They will be assigned to you.",
+        "correo": "Patient’s email",
+        "nombre": "Name (optional)",
+        "boton": "Send invitation",
+        "enviando": "Sending…",
+        "ok": "Invitation sent. The patient now appears in your list.",
+        "errores": {
+          "existe": "An account with that email already exists.",
+          "invalido": "Check the email: it doesn’t look valid.",
+          "noConfigurado": "Adding patients isn’t available yet. Let the platform administrator know.",
+          "sinPermiso": "You don’t have permission for this action.",
+          "otro": "We couldn’t send the invitation. Please try again in a moment.",
+          "limite": "No more emails can be sent right now. Please try again in a while."
+        }
+      }
+    },
+    "registro": {
+      "titulo": "Create your account",
+      "texto": "Create your patient account to see your appointments and your process. We’ll email you to confirm it.",
+      "correo": "Email",
+      "clave": "Password",
+      "claveAyuda": "At least 8 characters.",
+      "boton": "Create my account",
+      "creando": "Creating…",
+      "yaTengo": "Already have an account? Sign in here",
+      "listo": {
+        "titulo": "Check your email",
+        "texto": "We sent you a link to confirm your account. Once confirmed, sign in with your email and password."
+      },
+      "errores": {
+        "existe": "An account with that email already exists. Sign in with your password.",
+        "claveDebil": "That password is too short or too easy to guess. Use at least 8 characters.",
+        "intentos": "Too many attempts. Wait a few minutes and try again.",
+        "otro": "We couldn’t create your account. Please try again in a moment.",
+        "noListo": "Sign-up is not available right now."
+      }
+    },
+    "vista": {
+      "etiqueta": "View",
+      "cambiar": "Switch view"
+    },
+    "clave": {
+      "titulo": "Choose your password",
+      "texto": "Type the password you will use to sign in to your space.",
+      "nueva": "New password",
+      "ayuda": "At least 8 characters.",
+      "repetir": "Repeat the password",
+      "boton": "Save password",
+      "guardando": "Saving…",
+      "errores": {
+        "corta": "The password must be at least 8 characters long.",
+        "distinta": "The two passwords don’t match.",
+        "igual": "Choose a password different from the previous one.",
+        "otro": "We couldn’t save your password. Please try again."
       }
     }
   },

@@ -1,0 +1,39 @@
+# Mantiene activo el proyecto de Supabase (plan gratuito): hace una consulta mínima cada 3 días.
+# Llama a la función public.ping() (ver supabase/migrations/20261210_ping.sql), que no devuelve datos.
+#
+# Antes de usarlo, en GitHub: Settings > Secrets and variables > Actions > New repository secret
+#   SUPABASE_URL              ej. https://abcdefgh.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY  la "publishable key" (la misma de NEXT_PUBLIC_SUPABASE_ANON_KEY)
+# Nunca pongas aquí la secret key.
+#
+# Las tareas programadas solo corren desde la rama principal (main).
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: "0 12 */3 * *" # a las 12:00 UTC, los días 1, 4, 7, 10... de cada mes
+  workflow_dispatch: # permite ejecutarlo a mano desde la pestaña Actions
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consulta mínima a Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Faltan los secretos SUPABASE_URL o SUPABASE_PUBLISHABLE_KEY." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 30 --retry 3 --retry-delay 10 \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/ping" \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo
+          echo "Supabase respondió correctamente."

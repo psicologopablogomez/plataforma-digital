@@ -61,7 +61,7 @@ export default function Header({
             <LanguageSwitch lang={lang} label={t.encabezado.idioma} />
           </div>
           <Link
-            href={`/${lang}/mi-espacio`}
+            href={`/${lang}/ingresar`}
             className="hidden whitespace-nowrap rounded-full border border-azul px-3 py-2 text-sm font-semibold text-azul hover:bg-azul hover:text-white xl:block"
           >
             {t.encabezado.miEspacio}
@@ -117,7 +117,7 @@ export default function Header({
             </Link>
           ))}
           <Link
-            href={`/${lang}/mi-espacio`}
+            href={`/${lang}/ingresar`}
             onClick={cerrar}
             className="rounded-lg px-3 py-2.5 font-medium text-azul hover:bg-azul hover:text-white"
           >
