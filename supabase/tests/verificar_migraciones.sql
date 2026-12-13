@@ -47,4 +47,18 @@ select
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'asignaciones' and policyname = 'asignaciones_profesional_desvincular'
   ) as d5_profesional_no_desvincula,
-  exists (select 1 from storage.buckets where id = 'fotos-profesionales' and file_size_limit = 2097152) as d6_bucket_fotos;
+  exists (select 1 from storage.buckets where id = 'fotos-profesionales' and file_size_limit = 2097152) as d6_bucket_fotos,
+  -- 20261217: Mi espacio del paciente, etapa 1
+  (
+    select count(*) = 4 from information_schema.columns
+    where table_schema = 'public' and table_name = 'perfiles'
+      and column_name in ('idioma', 'zona_horaria', 'consentimiento_en', 'consentimiento_version')
+  ) as e1_perfil_paciente,
+  (
+    has_column_privilege('authenticated', 'public.perfiles', 'idioma', 'update')
+    and not has_column_privilege('authenticated', 'public.perfiles', 'consentimiento_en', 'update')
+  ) as e2_consentimiento_protegido,
+  (
+    to_regprocedure('public.aceptar_consentimiento(text)') is not null
+    and to_regprocedure('public.mis_profesionales()') is not null
+  ) as e3_funciones_paciente;

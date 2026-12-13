@@ -1048,6 +1048,114 @@
           "otro": "We couldn't change it. Try again."
         }
       }
+    },
+    "panelPaciente": {
+      "cargando": "Loading…",
+      "saludo": "Hello",
+      "errorDatos": "We couldn't load this information. Reload the page in a moment.",
+      "proximamente": "This section will be available very soon.",
+      "secciones": {
+        "inicio": "Home",
+        "citas": "My appointments",
+        "pagos": "Payments & memberships",
+        "escucha": "Brief listening",
+        "recursos": "Resources & tests",
+        "perfil": "My profile"
+      },
+      "inicio": {
+        "avisos": "Today's notices",
+        "sesionHoy": "You have a session today at {hora}.",
+        "pagoPendiente": "You have {n} pending payment.",
+        "pagosPendientes": "You have {n} pending payments.",
+        "verPagos": "See payments",
+        "consentimientoPendiente": "You still need to accept the informed consent.",
+        "irPerfil": "Go to My profile",
+        "proxima": "Your next appointment",
+        "sinProxima": "You don't have a scheduled appointment yet.",
+        "zona": "Time in your time zone: {zona}",
+        "con": "With {nombre}",
+        "entrar": "Join the session (Google Meet)",
+        "sinMeet": "Your professional will share the Meet link.",
+        "verCitas": "See my appointments",
+        "accesos": "Quick links",
+        "accesoCitas": "My appointments",
+        "accesoPagos": "Payments & memberships",
+        "accesoEscucha": "Brief listening"
+      },
+      "citas": {
+        "estados": {
+          "programada": "Scheduled",
+          "realizada": "Completed",
+          "cancelada": "Cancelled",
+          "no_asistio": "No-show"
+        },
+        "entrar": "Join (Meet)",
+        "leyenda": "Status colors",
+        "proximas": "Upcoming appointments",
+        "vacioProximas": "You have no upcoming appointments.",
+        "historial": "History",
+        "vacioHistorial": "You have no past appointments yet.",
+        "pronto": "Soon you'll be able to book, reschedule and cancel your sessions from here."
+      },
+      "perfil": {
+        "titulo": "My details",
+        "nombre": "Name",
+        "correo": "Email",
+        "correoAyuda": "If you need to change it, write to us and we'll update it.",
+        "idioma": "Language",
+        "idiomas": {
+          "es": "Español",
+          "en": "English"
+        },
+        "zona": "Time zone",
+        "zonaAyuda": "All dates and times in My space are shown in this time zone.",
+        "guardar": "Save changes",
+        "guardando": "Saving…",
+        "guardado": "Done, your changes were saved.",
+        "error": "We couldn't save. Try again.",
+        "consentimiento": {
+          "titulo": "Informed consent",
+          "aceptado": "You accepted the informed consent on {fecha} (version {version}).",
+          "pendiente": "To start your process we need you to read and accept the informed consent.",
+          "acepto": "I have read and accept the informed consent.",
+          "boton": "Accept consent",
+          "guardando": "Saving…",
+          "error": "We couldn't record your acceptance. Try again.",
+          "leer": "Read the informed consent"
+        }
+      },
+      "avisos": {
+        "boton": "Notifications",
+        "botonConNuevos": "Notifications: {n} unread",
+        "titulo": "Notifications",
+        "vacio": "You have no notifications.",
+        "marcarTodos": "Mark all as read",
+        "marcarLeido": "Mark as read",
+        "tipos": {
+          "mi_cita_creada": "An appointment was scheduled for you: {fecha}.",
+          "mi_cita_cambiada": "Your appointment time changed: now {fecha}.",
+          "mi_cita_cancelada": "Your appointment was cancelled ({fecha}).",
+          "otro": "You have a new notification."
+        }
+      },
+      "clave": {
+        "titulo": "Change password",
+        "actual": "Current password",
+        "nueva": "New password",
+        "ayuda": "At least 8 characters.",
+        "repetir": "Repeat the new password",
+        "guardar": "Change password",
+        "guardando": "Saving…",
+        "listo": "Done, your password was changed.",
+        "errores": {
+          "corta": "The new password must have at least 8 characters.",
+          "distinta": "The new passwords don't match.",
+          "igual": "The new password must be different from the current one.",
+          "actual": "The current password is not correct.",
+          "otro": "We couldn't change it. Try again."
+        },
+        "olvido": "Forgot your password? Write to us or ask your professional to reset it: we'll give you a temporary one so you can choose a new one when you sign in."
+      }
     }
   },
   "inicio": {

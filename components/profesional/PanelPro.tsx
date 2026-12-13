@@ -194,7 +194,7 @@ export default function PanelPro({
           }}
         />
       )}
-      {seccion === "clave" && <SeccionClave ctx={ctx} />}
+      {seccion === "clave" && <SeccionClave sb={sb} correo={usuario.correo} t={tp.clave} />}
     </div>
   );
 }

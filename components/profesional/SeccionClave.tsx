@@ -3,12 +3,23 @@
 import { useState } from "react";
 import { estilosBoton } from "@/components/Button";
 import { cambiarClave } from "@/lib/acciones";
-import type { ContextoPanel } from "@/lib/profesional/tipos";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { campo, etiqueta, tarjeta } from "./estilos";
 
 // Cambiar contraseña: pide la actual (se comprueba iniciando sesión de nuevo) y la nueva (la cambia el servidor).
-export default function SeccionClave({ ctx }: { ctx: ContextoPanel }) {
-  const tc = ctx.t.clave;
+export type TextosClave = {
+  titulo: string;
+  actual: string;
+  nueva: string;
+  ayuda: string;
+  repetir: string;
+  guardar: string;
+  guardando: string;
+  listo: string;
+  errores: { corta: string; distinta: string; igual: string; actual: string; otro: string };
+};
+
+export default function SeccionClave({ sb, correo, t: tc }: { sb: SupabaseClient; correo: string; t: TextosClave }) {
   const [actual, setActual] = useState("");
   const [nueva, setNueva] = useState("");
   const [repetida, setRepetida] = useState("");
@@ -23,8 +34,8 @@ export default function SeccionClave({ ctx }: { ctx: ContextoPanel }) {
     if (nueva !== repetida) return setError(tc.errores.distinta);
     if (nueva === actual) return setError(tc.errores.igual);
     setEstado("guardando");
-    const { error: errorActual } = await ctx.sb.auth.signInWithPassword({
-      email: ctx.usuario.correo,
+    const { error: errorActual } = await sb.auth.signInWithPassword({
+      email: correo,
       password: actual,
     });
     if (errorActual) {

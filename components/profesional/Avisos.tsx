@@ -1,6 +1,22 @@
 "use client";
 
-import type { ContextoPanel } from "@/lib/profesional/tipos";
+// Lo mínimo que necesitan estos componentes: sirven igual para el panel del profesional y el del paciente.
+export type ContextoAvisos = {
+  tz: string;
+  idioma: string;
+  t: {
+    cargando: string;
+    avisos: {
+      boton: string;
+      botonConNuevos: string;
+      titulo: string;
+      vacio: string;
+      marcarTodos: string;
+      marcarLeido: string;
+      tipos: Record<string, string>;
+    };
+  };
+};
 import type { Aviso } from "@/lib/profesional/usar-avisos";
 import { claveDia, formatoDia, formatoHora } from "@/lib/profesional/zona";
 import { botonChico, plantilla, tarjeta } from "./estilos";
@@ -15,7 +31,7 @@ export function BotonCampana({
   noLeidos: number;
   abierto: boolean;
   alAlternar: () => void;
-  ctx: ContextoPanel;
+  ctx: ContextoAvisos;
 }) {
   const ta = ctx.t.avisos;
   return (
@@ -42,13 +58,13 @@ export function BotonCampana({
   );
 }
 
-function textoDe(a: Aviso, ctx: ContextoPanel) {
+function textoDe(a: Aviso, ctx: ContextoAvisos) {
   const { t, tz, idioma } = ctx;
-  const paciente = a.datos.paciente || t.cita.sinNombre;
+  const paciente = a.datos.paciente || "—";
   const cuando = a.datos.inicio
     ? `${formatoDia(claveDia(a.datos.inicio, tz), idioma, { weekday: "short", day: "numeric", month: "short" })}, ${formatoHora(a.datos.inicio, tz, idioma)}`
     : "";
-  const plantillaTipo = t.avisos.tipos[a.tipo as keyof typeof t.avisos.tipos] ?? t.avisos.tipos.otro;
+  const plantillaTipo = t.avisos.tipos[a.tipo] ?? t.avisos.tipos.otro;
   return plantilla(plantillaTipo, { paciente, fecha: cuando });
 }
 
@@ -61,7 +77,7 @@ export function PanelAvisos({
   marcar,
   marcarTodos,
 }: {
-  ctx: ContextoPanel;
+  ctx: ContextoAvisos;
   avisos: Aviso[];
   noLeidos: number;
   cargando: boolean;

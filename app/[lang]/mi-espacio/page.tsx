@@ -4,8 +4,7 @@ import { requerirRol } from "@/lib/auth";
 import { cerrarSesion } from "@/lib/acciones";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { tituloPagina } from "@/lib/metadata";
-import { listaPaises } from "@/lib/paises";
-import MiEspacio from "@/components/MiEspacio";
+import PanelPaciente from "@/components/paciente/PanelPaciente";
 import SelectorVista from "@/components/SelectorVista";
 
 // Es un área privada: no debe aparecer en los buscadores.
@@ -33,14 +32,10 @@ export default async function MiEspacioPagina({
         {t.miEspacio.titulo}
       </h1>
       <SelectorVista lang={lang} t={t.miEspacio} roles={ctx.roles} actual="paciente" />
-      <MiEspacio
+      <PanelPaciente
         lang={lang}
         t={t.miEspacio}
-        etapas={t.marca.etapas}
-        paises={listaPaises(lang)}
-        idiomas={t.agenda.form.idiomas}
-        correo={ctx.correo}
-        demo={false}
+        usuario={{ id: ctx.id, correo: ctx.correo }}
         alSalir={cerrarSesion.bind(null, lang)}
       />
     </main>

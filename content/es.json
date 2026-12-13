@@ -1048,6 +1048,114 @@
           "otro": "No pudimos cambiarla. Inténtalo de nuevo."
         }
       }
+    },
+    "panelPaciente": {
+      "cargando": "Cargando…",
+      "saludo": "Hola",
+      "errorDatos": "No pudimos cargar esta información. Recarga la página en un momento.",
+      "proximamente": "Esta sección estará disponible muy pronto.",
+      "secciones": {
+        "inicio": "Inicio",
+        "citas": "Mis citas",
+        "pagos": "Pagos y membresías",
+        "escucha": "Escucha breve",
+        "recursos": "Recursos y tests",
+        "perfil": "Mi perfil"
+      },
+      "inicio": {
+        "avisos": "Avisos del día",
+        "sesionHoy": "Hoy tienes una sesión a las {hora}.",
+        "pagoPendiente": "Tienes {n} pago pendiente.",
+        "pagosPendientes": "Tienes {n} pagos pendientes.",
+        "verPagos": "Ver pagos",
+        "consentimientoPendiente": "Falta que aceptes el consentimiento informado.",
+        "irPerfil": "Ir a Mi perfil",
+        "proxima": "Tu próxima cita",
+        "sinProxima": "Todavía no tienes una cita programada.",
+        "zona": "Hora en tu zona horaria: {zona}",
+        "con": "Con {nombre}",
+        "entrar": "Entrar a la sesión (Google Meet)",
+        "sinMeet": "Tu profesional compartirá el enlace de Meet.",
+        "verCitas": "Ver mis citas",
+        "accesos": "Accesos rápidos",
+        "accesoCitas": "Mis citas",
+        "accesoPagos": "Pagos y membresías",
+        "accesoEscucha": "Escucha breve"
+      },
+      "citas": {
+        "estados": {
+          "programada": "Programada",
+          "realizada": "Realizada",
+          "cancelada": "Cancelada",
+          "no_asistio": "No asistió"
+        },
+        "entrar": "Entrar (Meet)",
+        "leyenda": "Colores de los estados",
+        "proximas": "Próximas citas",
+        "vacioProximas": "No tienes citas próximas.",
+        "historial": "Historial",
+        "vacioHistorial": "Todavía no tienes citas anteriores.",
+        "pronto": "Pronto podrás agendar, reprogramar y cancelar tus sesiones desde aquí."
+      },
+      "perfil": {
+        "titulo": "Mis datos",
+        "nombre": "Nombre",
+        "correo": "Correo",
+        "correoAyuda": "Si necesitas cambiarlo, escríbenos y lo actualizamos.",
+        "idioma": "Idioma",
+        "idiomas": {
+          "es": "Español",
+          "en": "English"
+        },
+        "zona": "Zona horaria",
+        "zonaAyuda": "Todas las fechas y horas de Mi espacio se muestran en esta zona horaria.",
+        "guardar": "Guardar cambios",
+        "guardando": "Guardando…",
+        "guardado": "Listo, tus cambios quedaron guardados.",
+        "error": "No pudimos guardar. Inténtalo de nuevo.",
+        "consentimiento": {
+          "titulo": "Consentimiento informado",
+          "aceptado": "Aceptaste el consentimiento informado el {fecha} (versión {version}).",
+          "pendiente": "Para iniciar tu proceso necesitamos que leas y aceptes el consentimiento informado.",
+          "acepto": "He leído y acepto el consentimiento informado.",
+          "boton": "Aceptar consentimiento",
+          "guardando": "Guardando…",
+          "error": "No pudimos registrar tu aceptación. Inténtalo de nuevo.",
+          "leer": "Leer el consentimiento informado"
+        }
+      },
+      "avisos": {
+        "boton": "Avisos",
+        "botonConNuevos": "Avisos: {n} sin leer",
+        "titulo": "Avisos",
+        "vacio": "No tienes avisos.",
+        "marcarTodos": "Marcar todos como leídos",
+        "marcarLeido": "Marcar como leído",
+        "tipos": {
+          "mi_cita_creada": "Se agendó una cita para ti: {fecha}.",
+          "mi_cita_cambiada": "Cambió la hora de tu cita: ahora es {fecha}.",
+          "mi_cita_cancelada": "Se canceló tu cita ({fecha}).",
+          "otro": "Tienes un aviso nuevo."
+        }
+      },
+      "clave": {
+        "titulo": "Cambiar contraseña",
+        "actual": "Contraseña actual",
+        "nueva": "Contraseña nueva",
+        "ayuda": "Mínimo 8 caracteres.",
+        "repetir": "Repite la contraseña nueva",
+        "guardar": "Cambiar contraseña",
+        "guardando": "Guardando…",
+        "listo": "Listo, tu contraseña cambió.",
+        "errores": {
+          "corta": "La contraseña nueva debe tener al menos 8 caracteres.",
+          "distinta": "Las contraseñas nuevas no coinciden.",
+          "igual": "La contraseña nueva debe ser distinta de la actual.",
+          "actual": "La contraseña actual no es correcta.",
+          "otro": "No pudimos cambiarla. Inténtalo de nuevo."
+        },
+        "olvido": "¿Olvidaste tu contraseña? Escríbenos o pídele a tu profesional que la restablezca: te daremos una provisional para que elijas otra al entrar."
+      }
     }
   },
   "inicio": {

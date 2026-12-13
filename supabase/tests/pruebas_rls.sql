@@ -268,6 +268,42 @@ begin
   r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro profesional NO ve los avisos ajenos\n';
   reset role;
 
+  -- ===== Paciente: perfil, consentimiento, profesionales y avisos (migración 20261217) =====
+  perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  update public.perfiles set idioma = 'en', zona_horaria = 'America/Bogota', nombre = 'Paciente X' where id = x;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente edita su nombre, idioma y zona horaria\n';
+  ok := false;
+  begin update public.perfiles set idioma = 'fr' where id = x; exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un idioma no permitido es rechazado\n';
+  ok := false;
+  begin update public.perfiles set consentimiento_en = now() where id = x; exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede escribir la fecha del consentimiento a mano\n';
+  perform public.aceptar_consentimiento('2026-12');
+  select count(*) into n from public.perfiles where id = x and consentimiento_en is not null and consentimiento_version = '2026-12';
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'aceptar_consentimiento registra la fecha y la versión\n';
+  select count(*) into n from public.mis_profesionales() where id = p1;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente ve a su profesional asignado (solo id y nombre)\n';
+  select count(*) into n from public.perfiles where id = p1;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el paciente NO puede leer el perfil completo de su profesional\n';
+  select count(*) into n from public.avisos where usuario_id = x and tipo = 'mi_cita_creada';
+  r := r || case when n >= 1 then 'OK    ' else 'FALLA ' end || E'la cita creada por otra persona genera un aviso al paciente\n';
+  ok := false;
+  begin update public.avisos set tipo = 'otro' where usuario_id = x; exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede cambiar el contenido de un aviso\n';
+  perform set_config('request.jwt.claims', json_build_object('sub', y::text, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.avisos where usuario_id = x;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro paciente NO ve los avisos ajenos\n';
+  perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.mis_profesionales() where id = p2;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'un paciente NO ve profesionales que no son suyos\n';
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  ok := false;
+  begin perform public.aceptar_consentimiento('2026-12'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'quien no es paciente NO puede aceptar consentimientos\n';
+  reset role;
+
   -- ===== Informe =====
   fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;
   -- El error deshace todo lo creado arriba; el informe va en el mensaje.
