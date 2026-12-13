@@ -23,6 +23,8 @@ import OpcionesAdmin from "@/components/OpcionesAdmin";
 import AgregarPersona from "@/components/AgregarPersona";
 import AccionesCuenta from "@/components/AccionesCuenta";
 import CambiarCorreo from "@/components/CambiarCorreo";
+import { OtorgarSesiones, TipoCitaCal } from "@/components/AjustesReserva";
+import { guardarTipoCitaCal, otorgarSesiones } from "@/lib/acciones-saldo";
 import { cambiarActivo, cambiarCorreo, crearCuentaAdmin, restablecerClave } from "@/lib/acciones-cuentas";
 import { opcionesDelCatalogo } from "@/lib/opciones";
 
@@ -77,7 +79,7 @@ export default async function Admin({
   const { aviso, detalle } = await searchParams;
 
   const sb = await clienteServidor();
-  const [perfilesRes, asignRes, citasRes, proRes] = await Promise.all([
+  const [perfilesRes, asignRes, citasRes, proRes, calRes, lotesRes] = await Promise.all([
     sb!.from("perfiles").select("id, correo, nombre, rol_principal, roles_adicionales, activo").order("creado_en"),
     sb!.from("asignaciones").select("profesional_id, paciente_id, creado_en").order("creado_en", { ascending: false }),
     sb!
@@ -86,7 +88,15 @@ export default async function Admin({
       .order("inicio", { ascending: false })
       .limit(50),
     sb!.from("perfiles_profesionales").select("id, atenciones, especialidades, atenciones_otras, especialidades_otras"),
+    sb!.from("profesionales_cal").select("profesional_id, event_type_id"),
+    sb!.from("lotes_sesiones").select("paciente_id, total, usadas, vence_en"),
   ]);
+  const calPorPro = new Map(((calRes.data ?? []) as { profesional_id: string; event_type_id: number }[]).map((c) => [c.profesional_id, c.event_type_id]));
+  const ahoraIso = new Date().toISOString();
+  const saldoPorPaciente = new Map<string, number>();
+  for (const l of (lotesRes.data ?? []) as { paciente_id: string; total: number; usadas: number; vence_en: string | null }[]) {
+    if (!l.vence_en || l.vence_en > ahoraIso) saldoPorPaciente.set(l.paciente_id, (saldoPorPaciente.get(l.paciente_id) ?? 0) + l.total - l.usadas);
+  }
   const catalogo = opcionesDelCatalogo(t);
   type PerfilPro = { id: string; atenciones: string[]; especialidades: string[]; atenciones_otras: string[]; especialidades_otras: string[] };
   const proPorId = new Map(((proRes.data ?? []) as PerfilPro[]).map((x) => [x.id, x]));
@@ -219,6 +229,17 @@ export default async function Admin({
                     alRestablecer={restablecerClave.bind(null, lang)}
                     alCambiarActivo={cambiarActivo.bind(null, lang)}
                   />
+                </div>
+              )}
+              {roles(p).includes("profesional") && (
+                <div className="mt-3">
+                  <TipoCitaCal profesional={p.id} actual={calPorPro.get(p.id) ?? null} alGuardar={guardarTipoCitaCal} />
+                </div>
+              )}
+              {roles(p).includes("paciente") && (
+                <div className="mt-3">
+                  <p className="mb-2 text-sm text-texto/80">Sesiones disponibles: <span className="font-semibold text-oscuro">{saldoPorPaciente.get(p.id) ?? 0}</span></p>
+                  <OtorgarSesiones paciente={p.id} alOtorgar={otorgarSesiones} />
                 </div>
               )}
               {!esYo && (

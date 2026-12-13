@@ -15,9 +15,13 @@ export type CitaPaciente = {
   monto: number | null;
   pago_estado: "pendiente" | "pagado";
   profesional_id: string;
+  reprogramaciones: number;
+  lote_id: string | null;
+  cancelacion_tipo: string | null;
 };
 
-export const SELECT_CITA_PACIENTE = "id, inicio, fin, estado, enlace_meet, monto, pago_estado, profesional_id";
+export const SELECT_CITA_PACIENTE =
+  "id, inicio, fin, estado, enlace_meet, monto, pago_estado, profesional_id, reprogramaciones, lote_id, cancelacion_tipo";
 
 export type PerfilPaciente = {
   nombre: string | null;

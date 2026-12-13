@@ -61,4 +61,23 @@ select
   (
     to_regprocedure('public.aceptar_consentimiento(text)') is not null
     and to_regprocedure('public.mis_profesionales()') is not null
-  ) as e3_funciones_paciente;
+  ) as e3_funciones_paciente,
+  -- 20261218: Mi espacio del paciente, etapa 2
+  (
+    to_regclass('public.lotes_sesiones') is not null
+    and to_regclass('public.profesionales_cal') is not null
+    and (select count(*) = 6 from information_schema.columns where table_schema = 'public' and table_name = 'citas'
+         and column_name in ('cal_uid', 'reprogramaciones', 'lote_id', 'cancelada_en', 'cancelacion_tipo', 'reembolso_estado'))
+  ) as f1_tablas_y_columnas,
+  (
+    not has_column_privilege('authenticated', 'public.citas', 'cal_uid', 'update')
+    and not has_column_privilege('authenticated', 'public.citas', 'reprogramaciones', 'update')
+    and not has_column_privilege('authenticated', 'public.citas', 'lote_id', 'insert')
+    and has_column_privilege('authenticated', 'public.citas', 'estado', 'update')
+  ) as f2_columnas_de_reserva_protegidas,
+  (
+    not has_table_privilege('authenticated', 'public.lotes_sesiones', 'insert')
+    and not has_table_privilege('authenticated', 'public.lotes_sesiones', 'update')
+    and not has_function_privilege('authenticated', 'public.consumir_sesion(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'public.devolver_sesion(uuid, uuid)', 'execute')
+  ) as f3_saldo_solo_servidor;
