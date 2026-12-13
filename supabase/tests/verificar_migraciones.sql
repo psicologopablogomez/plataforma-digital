@@ -1,0 +1,31 @@
+-- Verifica que las migraciones 20261213, 20261214 y 20261215 estén aplicadas.
+-- Solo LEE: no cambia nada. Devuelve una fila; cada columna debe decir "true" (salvo donde se indica).
+select
+  -- 20261214: alta clínica
+  exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'asignaciones' and column_name = 'alta_en'
+  ) as a1_columna_alta_en,
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'asignaciones' and policyname = 'asignaciones_profesional_alta'
+  ) as a2_politica_alta,
+  has_column_privilege('authenticated', 'public.asignaciones', 'alta_en', 'update') as a3_puede_dar_alta,
+  not has_column_privilege('authenticated', 'public.asignaciones', 'paciente_id', 'update') as a4_no_puede_mover_asignacion,
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'citas' and policyname = 'citas_profesional_crear'
+      and with_check like '%alta_en%'
+  ) as a5_citas_exigen_paciente_activo,
+  -- 20261213: permisos del servidor (alta de pacientes por invitación)
+  has_table_privilege('service_role', 'public.perfiles', 'update') as b1_servidor_edita_perfiles,
+  has_table_privilege('service_role', 'public.asignaciones', 'insert') as b2_servidor_crea_asignaciones,
+  -- 20261215: cuentas con contraseña provisional y desactivación
+  (
+    select count(*) = 2 from information_schema.columns
+    where table_schema = 'public' and table_name = 'perfiles' and column_name in ('debe_cambiar_clave', 'activo')
+  ) as c1_columnas_cuenta,
+  exists (
+    select 1 from pg_proc where proname = 'tiene_rol' and pronamespace = 'public'::regnamespace
+      and prosrc like '%debe_cambiar_clave%'
+  ) as c2_rol_exige_cuenta_activa;

@@ -153,34 +153,7 @@ export async function eliminarCitaAdmin(lang: string, formData: FormData) {
 
 // ---------------- Cuentas y perfiles ----------------
 import { getDictionary } from "@/lib/i18n";
-import { CORREO_VALIDO, invitarCuenta } from "@/lib/invitaciones";
 import { fusionarOtras, limpiarTexto, opcionesDelCatalogo, PREFIJO_PROPIA, MAX_PROPIAS } from "@/lib/opciones";
-
-const MENSAJES_INVITACION: Record<string, string> = {
-  existe: "Ya existe una cuenta con ese correo.",
-  invalido: "Revisa el correo: no parece válido.",
-  noConfigurado: "Falta configurar SUPABASE_SECRET_KEY en el servidor (ver .env.example).",
-  limite: "Supabase limitó el envío de correos por ahora. Espera un rato o configura un servicio de correo propio (Authentication > Emails > SMTP Settings). Revisa en Authentication > Users si la persona quedó creada.",
-  otro: "No se pudo enviar la invitación.",
-};
-
-// Agrega una persona nueva (profesional, paciente u otro superadministrador): se le envía una
-// invitación por correo para que elija su contraseña. Usa la llave secreta, solo en el servidor,
-// y solo después de comprobar que quien llama es superadministrador.
-export async function crearCuenta(lang: string, formData: FormData) {
-  const { l } = await soloSuperadmin(lang);
-  const correo = texto(formData.get("correo"));
-  const nombre = texto(formData.get("nombre"));
-  const principal = texto(formData.get("principal"));
-  const adicionales = formData.getAll("adicionales").map(String).filter(esRol);
-  if (!CORREO_VALIDO.test(correo.trim()) || !esRol(principal)) return volver(l, "error", MENSAJES_INVITACION.invalido);
-
-  const r = await invitarCuenta({ correo, nombre, lang: l, rolPrincipal: principal, rolesAdicionales: adicionales });
-  if (r.codigo !== "ok") {
-    return volver(l, "error", MENSAJES_INVITACION[r.codigo] + (r.detalle && r.codigo === "otro" ? ` (${r.detalle})` : ""));
-  }
-  return volver(l, "cuentaCreada");
-}
 
 // Edita el nombre de cualquier persona y, si es profesional, sus atenciones y áreas de especialidad.
 export async function editarPerfilAdmin(lang: string, formData: FormData) {

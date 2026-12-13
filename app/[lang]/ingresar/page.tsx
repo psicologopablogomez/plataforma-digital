@@ -22,6 +22,23 @@ export default async function Ingresar({ params }: { params: Promise<{ lang: str
   const t = getDictionary(lang);
 
   const ctx = await obtenerContexto();
+  if (ctx && !ctx.activo) {
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+        <div className="mx-auto flex max-w-md flex-col items-start gap-3 rounded-2xl border border-oscuro/10 bg-white p-8 shadow-sm">
+          <h1 className="text-xl font-bold text-oscuro">{t.miEspacio.desactivada.titulo}</h1>
+          <p className="text-texto/80">{t.miEspacio.desactivada.texto}</p>
+          <form action={cerrarSesion.bind(null, lang)}>
+            <button type="submit" className={estilosBoton("contorno")}>
+              {t.miEspacio.salir}
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+  // Contraseña provisional: primero elige la suya.
+  if (ctx?.debeCambiarClave) redirect(`/${lang}/cuenta/clave`);
   if (ctx) {
     const vista = await vistaActiva(ctx);
     if (vista) redirect(`/${lang}/${RUTA_DE_ROL[vista]}`);

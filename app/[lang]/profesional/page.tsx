@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requerirRol } from "@/lib/auth";
 import { cerrarSesion } from "@/lib/acciones";
-import { crearPaciente } from "@/lib/acciones-profesional";
+import { cambiarActivo, crearPaciente, restablecerClave } from "@/lib/acciones-cuentas";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { tituloPagina } from "@/lib/metadata";
 import PanelProfesional from "@/components/PanelProfesional";
@@ -38,6 +38,8 @@ export default async function Profesional({ params }: { params: Promise<{ lang: 
         especialidades={Object.entries(t.especialidades).map(([id, texto]) => ({ id, texto }))}
         alSalir={cerrarSesion.bind(null, lang)}
         alCrearPaciente={crearPaciente.bind(null, lang)}
+        alRestablecer={restablecerClave.bind(null, lang)}
+        alCambiarActivo={cambiarActivo.bind(null, lang)}
       />
     </main>
   );

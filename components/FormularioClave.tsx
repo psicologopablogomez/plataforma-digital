@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Dictionary, Locale } from "@/lib/i18n";
-import { supabase } from "@/lib/supabase";
+import { cambiarClave } from "@/lib/acciones";
 import { estilosBoton } from "./Button";
 
 const campo =
@@ -23,17 +23,12 @@ export default function FormularioClave({ lang, t }: { lang: Locale; t: Dictiona
     e.preventDefault();
     if (clave.length < 8) return setError(c.errores.corta);
     if (clave !== repetida) return setError(c.errores.distinta);
-    const sb = supabase();
-    if (!sb) return setError(c.errores.otro);
     setGuardando(true);
     setError("");
-    const { error: fallo } = await sb.auth.updateUser({ password: clave });
+    const resultado = await cambiarClave(clave);
     setGuardando(false);
-    if (fallo) {
-      const codigo = (fallo as { code?: string }).code ?? "";
-      return setError(
-        codigo === "weak_password" ? c.errores.corta : codigo === "same_password" ? c.errores.igual : c.errores.otro,
-      );
+    if (resultado !== "ok") {
+      return setError(resultado === "corta" ? c.errores.corta : resultado === "igual" ? c.errores.igual : c.errores.otro);
     }
     router.replace(`/${lang}/ingresar`);
     router.refresh();

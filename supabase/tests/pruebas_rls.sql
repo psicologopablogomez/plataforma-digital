@@ -85,9 +85,13 @@ begin
   ok := false;
   begin insert into public.perfiles (id, correo) values (gen_random_uuid(), 'otro@prueba.test'); exception when others then ok := true; end;
   r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede crear perfiles\n';
+  begin update public.perfiles set activo = false where id = x; exception when others then null; end;
+  begin update public.perfiles set debe_cambiar_clave = true where id = x; exception when others then null; end;
   reset role;
   select rol_principal::text into rol_txt from public.perfiles where id = x;
   r := r || case when rol_txt = 'paciente' then 'OK    ' else 'FALLA ' end || E'el rol del paciente sigue siendo paciente\n';
+  select count(*) into n from public.perfiles where id = x and activo and not debe_cambiar_clave;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente NO puede desactivarse ni cambiar sus marcas de cuenta (requiere migración 20261215)\n';
   select count(*) into n from public.perfiles where id = x and cardinality(roles_adicionales) = 0;
   r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente no se agregó roles adicionales\n';
 
@@ -146,6 +150,22 @@ begin
   ok := false;
   begin insert into public.perfiles_profesionales (id, atenciones) values (p2, '{individual}'); exception when others then ok := true; end;
   r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede crear el perfil profesional de otro\n';
+  -- Alta clínica (requiere la migración 20261214)
+  update public.asignaciones set alta_en = now() where profesional_id = p1 and paciente_id = x;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional puede dar de alta a su paciente\n';
+  ok := false;
+  begin insert into public.citas (profesional_id, paciente_id, inicio, fin) values (p1, x, now(), now() + interval '1 hour'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'con el paciente dado de alta no se pueden crear citas nuevas\n';
+  update public.asignaciones set alta_en = null where profesional_id = p1 and paciente_id = x;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional puede reactivar al paciente\n';
+  update public.asignaciones set alta_en = now() where profesional_id = p2 and paciente_id = y;
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO puede dar de alta pacientes de otro\n';
+  ok := false;
+  begin update public.asignaciones set paciente_id = y where profesional_id = p1 and paciente_id = x; exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede mover una asignación hacia otro paciente\n';
   delete from public.asignaciones where profesional_id = p1 and paciente_id = x;
   get diagnostics n = row_count;
   r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional puede desvincular a su paciente\n';
@@ -155,6 +175,23 @@ begin
   reset role;
   select rol_principal::text into rol_txt from public.perfiles where id = p1;
   r := r || case when rol_txt = 'profesional' then 'OK    ' else 'FALLA ' end || E'el rol del profesional sigue siendo profesional\n';
+
+  -- ===== Cuenta con contraseña provisional / desactivada (P2) =====
+  update public.perfiles set debe_cambiar_clave = true where id = p2;
+  perform set_config('request.jwt.claims', json_build_object('sub', p2::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.citas;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || 'con contraseña provisional sin cambiar, la base de datos no reconoce el rol (' || n || E' citas visibles)\n';
+  select count(*) into n from public.perfiles where id = p2;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'con contraseña provisional puede leer su propio perfil (para poder cambiarla)\n';
+  reset role;
+  update public.perfiles set debe_cambiar_clave = false, activo = false where id = p2;
+  perform set_config('request.jwt.claims', json_build_object('sub', p2::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.citas;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'una cuenta desactivada no ve nada aunque conserve la sesión\n';
+  reset role;
+  update public.perfiles set activo = true where id = p2;
 
   -- ===== Superadministrador A (con rol profesional adicional) =====
   perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);

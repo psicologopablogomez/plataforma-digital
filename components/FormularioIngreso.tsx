@@ -52,7 +52,9 @@ export default function FormularioIngreso({
       setEnviando(false);
       const codigo = (fallo as { code?: string }).code ?? "";
       setError(
-        codigo === "invalid_credentials" || fallo.status === 400
+        codigo === "user_banned"
+          ? t.acceso.errores.desactivada
+          : codigo === "invalid_credentials" || fallo.status === 400
           ? t.acceso.errores.credenciales
           : codigo === "email_not_confirmed"
             ? t.acceso.errores.confirmar

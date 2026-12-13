@@ -3,16 +3,19 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Dictionary, Locale } from "@/lib/i18n";
-import type { EstadoNuevoPaciente } from "@/lib/acciones-profesional";
+import type { ResultadoCuenta } from "@/lib/acciones-cuentas";
 import { fusionarOtras, idPropia } from "@/lib/opciones";
 import { supabase } from "@/lib/supabase";
 import { estilosBoton } from "./Button";
+import SelectorHora from "./SelectorHora";
+import MensajeWhatsApp from "./MensajeWhatsApp";
+import AccionesCuenta from "./AccionesCuenta";
 
 type Pestana = "calendario" | "pacientes" | "perfil";
 type Opcion = { id: string; texto: string };
-type Persona = { nombre: string | null; correo: string } | null;
+type Persona = { nombre: string | null; correo: string; activo?: boolean } | null;
 type Cita = { id: string; inicio: string; fin: string; tipo: string; estado: string; paciente_id: string; paciente: Persona };
-type Asignado = { creado_en: string; paciente_id: string; paciente: Persona };
+type Asignado = { creado_en: string; alta_en: string | null; paciente_id: string; paciente: Persona };
 
 const campo =
   "min-h-11 w-full rounded-lg border border-oscuro/20 bg-white px-3 py-2 text-base text-texto focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/30";
@@ -21,18 +24,34 @@ const URL_CAL = "https://app.cal.com/availability";
 const ESTADOS = ["programada", "realizada", "cancelada", "no_asistio"] as const;
 const DURACION_POR_DEFECTO = 50;
 
+// Un color por estado de la cita: se usa en el calendario, la ventanita y la lista.
+// "pastilla" lleva texto blanco u oscuro según el fondo, para que se lea bien.
+const COLOR_ESTADO: Record<(typeof ESTADOS)[number], { pastilla: string; etiqueta: string; punto: string }> = {
+  programada: { pastilla: "bg-red-600 text-white", etiqueta: "bg-red-100 text-red-900", punto: "bg-red-600" },
+  realizada: { pastilla: "bg-green-700 text-white", etiqueta: "bg-green-100 text-green-900", punto: "bg-green-700" },
+  no_asistio: { pastilla: "bg-blue-700 text-white", etiqueta: "bg-blue-100 text-blue-900", punto: "bg-blue-700" },
+  cancelada: { pastilla: "bg-yellow-300 text-oscuro", etiqueta: "bg-yellow-100 text-yellow-900", punto: "bg-yellow-400" },
+};
+const colorDe = (estado: string) => COLOR_ESTADO[estado as (typeof ESTADOS)[number]] ?? COLOR_ESTADO.programada;
+
 // "2026-12-14T10:00" (hora local del navegador) <-> fecha ISO
 const aLocal = (iso: string) => {
   const d = new Date(iso);
   const z = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
 };
+const aFechaLocal = (d: Date) => {
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+};
 const minutosEntre = (a: string, b: string) => Math.max(1, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000));
 
 const mismoDia = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-type AccionNuevoPaciente = (anterior: EstadoNuevoPaciente, datos: FormData) => Promise<EstadoNuevoPaciente>;
+type AccionNuevoPaciente = (anterior: ResultadoCuenta, datos: FormData) => Promise<ResultadoCuenta>;
+type AccionRestablecer = (usuario: string) => Promise<ResultadoCuenta>;
+type AccionActivo = (usuario: string, activo: boolean) => Promise<ResultadoCuenta>;
 type TextosCitas = Dictionary["miEspacio"]["pro"]["citasGestion"];
 type TextosPacientes = Dictionary["miEspacio"]["pro"]["pacientesAcciones"];
 
@@ -44,35 +63,52 @@ function FormularioCita({
   t,
   pacientes,
   alCrear,
+  dia,
+  idioma,
+  alQuitarDia,
 }: {
   t: TextosCitas;
   pacientes: { id: string; nombre: string }[];
   alCrear: (pacienteId: string, inicioLocal: string, minutos: number) => Promise<boolean>;
+  dia: Date | null; // día elegido en el calendario (si hay uno)
+  idioma: string;
+  alQuitarDia: () => void;
 }) {
   const [paciente, setPaciente] = useState("");
-  const [inicio, setInicio] = useState("");
+  const [fecha, setFecha] = useState("");
+  const [hora, setHora] = useState("09:00");
   const [minutos, setMinutos] = useState(DURACION_POR_DEFECTO);
   const [estado, setEstado] = useState<"" | "creando" | "creada" | "error">("");
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setEstado("creando");
-    const ok = await alCrear(paciente, inicio, minutos);
+    const ok = await alCrear(paciente, `${dia ? aFechaLocal(dia) : fecha}T${hora}`, minutos);
     setEstado(ok ? "creada" : "error");
     if (ok) {
-      setInicio("");
+      setFecha("");
       setPaciente("");
     }
   }
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm">
-      <h4 className="font-bold text-oscuro">{t.nueva}</h4>
+    <form id="formulario-cita" onSubmit={enviar} className="flex scroll-mt-4 flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h4 className="font-bold text-oscuro">
+          {dia ? `${t.nuevaEl} ${dia.toLocaleDateString(idioma, { weekday: "long", day: "numeric", month: "long" })}` : t.nueva}
+        </h4>
+        {dia && (
+          <button type="button" onClick={alQuitarDia} className={botonChico}>
+            {t.otraFecha}
+          </button>
+        )}
+      </div>
+      {!dia && <p className="text-sm text-texto/80">{t.pista}</p>}
       {pacientes.length === 0 ? (
         <p className="text-texto/80">{t.sinPacientes}</p>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className={etiqueta}>
               {t.paciente}
               <select required value={paciente} onChange={(e) => setPaciente(e.target.value)} className={campo}>
@@ -86,10 +122,12 @@ function FormularioCita({
                 ))}
               </select>
             </label>
-            <label className={etiqueta}>
-              {t.inicio}
-              <input required type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} className={campo} />
-            </label>
+            {!dia && (
+              <label className={etiqueta}>
+                {t.fecha}
+                <input required type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={campo} />
+              </label>
+            )}
             <label className={etiqueta}>
               {t.duracion}
               <input
@@ -104,6 +142,7 @@ function FormularioCita({
               />
             </label>
           </div>
+          <SelectorHora valor={hora} alCambiar={setHora} etiqueta={t.hora} idioma={idioma} />
           <div className="flex flex-wrap items-center gap-4">
             <button type="submit" disabled={estado === "creando"} className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}>
               {estado === "creando" ? t.creando : t.crear}
@@ -125,12 +164,14 @@ function FilaCita({
   t,
   etiquetaFecha,
   nombre,
+  idioma,
   alCambiar,
 }: {
   c: Cita;
   t: TextosCitas;
   etiquetaFecha: string;
   nombre: string;
+  idioma: string;
   alCambiar: (id: string, cambios: { estado?: string; inicio?: string; fin?: string }) => Promise<boolean>;
 }) {
   const [editando, setEditando] = useState(false);
@@ -166,7 +207,8 @@ function FilaCita({
   return (
     <li className="flex flex-col gap-3 border-b border-oscuro/10 pb-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`font-semibold capitalize text-oscuro ${cancelada ? "line-through opacity-60" : ""}`}>
+        <span className={`flex items-center gap-2 font-semibold capitalize text-oscuro ${cancelada ? "line-through opacity-60" : ""}`}>
+          <span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-full ${colorDe(c.estado).punto}`} />
           {etiquetaFecha}
         </span>
         <span className="text-texto/80">{nombre}</span>
@@ -201,13 +243,27 @@ function FilaCita({
       {editando && (
         <form onSubmit={guardar} className="flex flex-wrap items-end gap-3 rounded-xl bg-fondo p-3">
           <label className={etiqueta}>
-            {t.inicio}
-            <input required type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} className={campo} />
+            {t.fecha}
+            <input
+              required
+              type="date"
+              value={inicio.split("T")[0]}
+              onChange={(e) => setInicio(`${e.target.value}T${inicio.split("T")[1] ?? "09:00"}`)}
+              className={campo}
+            />
           </label>
           <label className={etiqueta}>
             {t.duracion}
             <input required type="number" min={5} max={480} step={5} value={minutos} onChange={(e) => setMinutos(Number(e.target.value))} className={campo} />
           </label>
+          <div className="basis-full">
+            <SelectorHora
+              valor={inicio.split("T")[1] ?? "09:00"}
+              alCambiar={(h) => setInicio(`${inicio.split("T")[0]}T${h}`)}
+              etiqueta={t.hora}
+              idioma={idioma}
+            />
+          </div>
           <button type="submit" disabled={ocupado} className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}>
             {ocupado ? t.guardando : t.guardar}
           </button>
@@ -237,6 +293,11 @@ function FilaPaciente({
   desde,
   alGuardarNombre,
   alDesvincular,
+  alCambiarAlta,
+  tc,
+  alRestablecer,
+  alCambiarActivo,
+  alTerminar,
 }: {
   a: Asignado;
   t: TextosPacientes;
@@ -244,9 +305,15 @@ function FilaPaciente({
   desde: string;
   alGuardarNombre: (id: string, nombre: string) => Promise<boolean>;
   alDesvincular: (id: string) => Promise<boolean>;
+  alCambiarAlta: (id: string, alta: boolean) => Promise<boolean>;
+  tc: Dictionary["miEspacio"]["cuentas"];
+  alRestablecer: AccionRestablecer;
+  alCambiarActivo: AccionActivo;
+  alTerminar: () => void;
 }) {
+  const dadoDeAlta = Boolean(a.alta_en);
   const [editando, setEditando] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
+  const [confirmando, setConfirmando] = useState<null | "desvincular" | "alta">(null);
   const [valor, setValor] = useState(a.paciente?.nombre ?? "");
   const [ocupado, setOcupado] = useState(false);
   const [fallo, setFallo] = useState(false);
@@ -265,24 +332,50 @@ function FilaPaciente({
     const ok = await alDesvincular(a.paciente_id);
     setOcupado(false);
     setFallo(!ok);
-    if (ok) setConfirmando(false);
+    if (ok) setConfirmando(null);
+  }
+
+  async function cambiarAlta(alta: boolean) {
+    setOcupado(true);
+    const ok = await alCambiarAlta(a.paciente_id, alta);
+    setOcupado(false);
+    setFallo(!ok);
+    if (ok) setConfirmando(null);
   }
 
   return (
     <li className="flex flex-col gap-3 border-b border-oscuro/10 pb-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span>
-          <span className="block font-semibold text-oscuro">{nombre}</span>
+          <span className="block font-semibold text-oscuro">
+            {nombre}
+            {a.paciente?.activo === false && (
+              <span className="ml-2 rounded-full bg-yellow-200 px-2 py-0.5 text-xs font-semibold text-yellow-900">{tc.inactiva}</span>
+            )}
+          </span>
           {a.paciente?.nombre && <span className="text-sm text-texto/80">{a.paciente.correo}</span>}
         </span>
-        <span className="text-sm text-texto/70">{desde}</span>
+        <span className="text-sm text-texto/70">
+          {dadoDeAlta && a.alta_en
+            ? `${t.altaEl} ${new Date(a.alta_en).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
+            : desde}
+        </span>
       </div>
       {!editando && !confirmando && (
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={() => setEditando(true)} className={botonChico}>
             {t.editarNombre}
           </button>
-          <button type="button" onClick={() => setConfirmando(true)} className={botonChico}>
+          {dadoDeAlta ? (
+            <button type="button" disabled={ocupado} onClick={() => cambiarAlta(false)} className={botonChico}>
+              {t.reactivar}
+            </button>
+          ) : (
+            <button type="button" onClick={() => setConfirmando("alta")} className={botonChico}>
+              {t.alta}
+            </button>
+          )}
+          <button type="button" onClick={() => setConfirmando("desvincular")} className={botonChico}>
             {t.desvincular}
           </button>
         </div>
@@ -303,16 +396,31 @@ function FilaPaciente({
       )}
       {confirmando && (
         <div role="alertdialog" className="flex flex-col gap-3 rounded-xl bg-naranja/15 p-3">
-          <p className="text-sm font-medium text-oscuro">{t.confirmar}</p>
+          <p className="text-sm font-medium text-oscuro">{confirmando === "alta" ? t.confirmarAlta : t.confirmar}</p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" disabled={ocupado} onClick={desvincular} className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}>
-              {t.si}
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={confirmando === "alta" ? () => cambiarAlta(true) : desvincular}
+              className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}
+            >
+              {confirmando === "alta" ? t.siAlta : t.si}
             </button>
-            <button type="button" onClick={() => setConfirmando(false)} className={botonChico}>
+            <button type="button" onClick={() => setConfirmando(null)} className={botonChico}>
               {t.cancelar}
             </button>
           </div>
         </div>
+      )}
+      {!editando && !confirmando && (
+        <AccionesCuenta
+          usuario={a.paciente_id}
+          activo={a.paciente?.activo !== false}
+          t={tc}
+          alRestablecer={alRestablecer}
+          alCambiarActivo={alCambiarActivo}
+          alTerminar={alTerminar}
+        />
       )}
       {fallo && (
         <p role="alert" className="text-sm font-medium text-oscuro">
@@ -323,50 +431,73 @@ function FilaPaciente({
   );
 }
 
-// Formulario para dar de alta a un paciente: el servidor crea la cuenta, envía la invitación y lo asigna.
+// Formulario para dar de alta a un paciente: el servidor crea la cuenta y lo asigna a esta persona.
+// Con contraseña provisional se muestra un mensaje para WhatsApp; con invitación sale un correo.
 function FormularioNuevoPaciente({
   t,
+  tc,
   alCrear,
   alTerminar,
 }: {
   t: Dictionary["miEspacio"]["pro"]["nuevoPaciente"];
+  tc: Dictionary["miEspacio"]["cuentas"];
   alCrear: AccionNuevoPaciente;
   alTerminar: () => void;
 }) {
-  const [estado, accion, enviando] = useActionState(alCrear, { codigo: "" } as EstadoNuevoPaciente);
+  const [estado, accion, enviando] = useActionState(alCrear, { codigo: "" } as ResultadoCuenta);
   const [version, setVersion] = useState(0);
+  const [metodo, setMetodo] = useState<"clave" | "invitacion">("clave");
   useEffect(() => {
-    if (estado.codigo === "ok") {
+    if (estado.codigo === "ok" || estado.codigo === "invitada") {
       alTerminar();
       setVersion((n) => n + 1); // vacía el formulario
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado]);
 
+  const error =
+    estado.codigo === "" || estado.codigo === "ok" || estado.codigo === "invitada"
+      ? ""
+      : t.errores[estado.codigo as keyof typeof t.errores] ?? t.errores.otro;
+
   return (
-    <form key={version} action={accion} className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm">
-      <h4 className="font-bold text-oscuro">{t.titulo}</h4>
-      <p className="text-sm text-texto/80">{t.texto}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={etiqueta}>
-          {t.correo}
-          <input required type="email" name="correo" autoComplete="off" className={campo} />
-        </label>
-        <label className={etiqueta}>
-          {t.nombre}
-          <input type="text" name="nombre" maxLength={120} autoComplete="off" className={campo} />
-        </label>
-      </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={enviando} className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}>
-          {enviando ? t.enviando : t.boton}
-        </button>
-        <span role="status" className="text-sm font-medium text-oscuro">
-          {estado.codigo === "ok" && t.ok}
-          {estado.codigo !== "" && estado.codigo !== "ok" && t.errores[estado.codigo]}
-        </span>
-      </div>
-    </form>
+    <div className="flex flex-col gap-4">
+      <form key={version} action={accion} className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm">
+        <h4 className="font-bold text-oscuro">{t.titulo}</h4>
+        <p className="text-sm text-texto/80">{t.texto}</p>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-semibold text-oscuro">{t.metodo}</legend>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input type="radio" name="metodo" value="clave" checked={metodo === "clave"} onChange={() => setMetodo("clave")} className="mt-1 h-5 w-5 accent-azul" />
+            <span>{t.metodoClave}</span>
+          </label>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input type="radio" name="metodo" value="invitacion" checked={metodo === "invitacion"} onChange={() => setMetodo("invitacion")} className="mt-1 h-5 w-5 accent-azul" />
+            <span>{t.metodoInvitacion}</span>
+          </label>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={etiqueta}>
+            {t.correo}
+            <input required type="email" name="correo" autoComplete="off" className={campo} />
+          </label>
+          <label className={etiqueta}>
+            {t.nombre}
+            <input type="text" name="nombre" maxLength={120} autoComplete="off" className={campo} />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="submit" disabled={enviando} className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}>
+            {enviando ? t.enviando : metodo === "clave" ? t.botonClave : t.boton}
+          </button>
+          <span role="status" className="text-sm font-medium text-oscuro">
+            {estado.codigo === "invitada" && t.ok}
+            {error}
+          </span>
+        </div>
+      </form>
+      {estado.codigo === "ok" && estado.mensaje && <MensajeWhatsApp mensaje={estado.mensaje} t={tc} />}
+    </div>
   );
 }
 
@@ -486,6 +617,8 @@ function PanelProfesionalInterno({
   especialidades,
   alSalir,
   alCrearPaciente,
+  alRestablecer,
+  alCambiarActivo,
 }: {
   lang: Locale;
   t: Dictionary["miEspacio"];
@@ -496,6 +629,8 @@ function PanelProfesionalInterno({
   especialidades: Opcion[];
   alSalir: () => void | Promise<void>;
   alCrearPaciente: AccionNuevoPaciente;
+  alRestablecer: AccionRestablecer;
+  alCambiarActivo: AccionActivo;
 }) {
   const p = t.pro;
   const idioma = lang === "es" ? "es" : "en";
@@ -506,6 +641,7 @@ function PanelProfesionalInterno({
     const h = new Date();
     return new Date(h.getFullYear(), h.getMonth(), 1);
   });
+  const [diaSel, setDiaSel] = useState<Date | null>(null);
   const [citas, setCitas] = useState<Cita[]>([]);
   const [recargaCitas, setRecargaCitas] = useState(0);
   const [cargandoCitas, setCargandoCitas] = useState(true);
@@ -560,7 +696,7 @@ function PanelProfesionalInterno({
   useEffect(() => {
     let activo = true;
     sb.from("asignaciones")
-      .select("creado_en, paciente_id, paciente:perfiles!paciente_id(nombre, correo)")
+      .select("creado_en, alta_en, paciente_id, paciente:perfiles!paciente_id(nombre, correo, activo)")
       .eq("profesional_id", usuario.id)
       .order("creado_en", { ascending: false })
       .then(({ data, error }) => {
@@ -696,6 +832,31 @@ function PanelProfesionalInterno({
     return true;
   }
 
+  async function cambiarAltaPaciente(pacienteId: string, alta: boolean) {
+    const { data, error } = await sb
+      .from("asignaciones")
+      .update({ alta_en: alta ? new Date().toISOString() : null })
+      .eq("profesional_id", usuario.id)
+      .eq("paciente_id", pacienteId)
+      .select("paciente_id");
+    if (error || !data?.length) return false;
+    // Al dar de alta, las citas programadas que aún no ocurren se cancelan (las pasadas no se tocan).
+    let ok = true;
+    if (alta) {
+      const { error: errorCitas } = await sb
+        .from("citas")
+        .update({ estado: "cancelada" })
+        .eq("profesional_id", usuario.id)
+        .eq("paciente_id", pacienteId)
+        .eq("estado", "programada")
+        .gte("inicio", new Date().toISOString());
+      ok = !errorCitas;
+    }
+    setRecargaPacientes((n) => n + 1);
+    setRecargaCitas((n) => n + 1);
+    return ok;
+  }
+
   async function desvincularPaciente(pacienteId: string) {
     const { data, error } = await sb
       .from("asignaciones")
@@ -707,6 +868,13 @@ function PanelProfesionalInterno({
     setRecargaPacientes((n) => n + 1);
     setRecargaCitas((n) => n + 1);
     return true;
+  }
+
+  function elegirDia(d: Date) {
+    setDiaSel(d);
+    requestAnimationFrame(() =>
+      document.getElementById("formulario-cita")?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+    );
   }
 
   const pestanas = Object.keys(p.pestanas) as Pestana[];
@@ -785,27 +953,89 @@ function PanelProfesionalInterno({
             </div>
           </div>
 
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-texto/80" aria-label={p.citasGestion.estado}>
+            {ESTADOS.map((e) => (
+              <li key={e} className="flex items-center gap-2">
+                <span aria-hidden="true" className={`h-3 w-3 rounded-full ${COLOR_ESTADO[e].punto}`} />
+                {p.citasGestion.estados[e]}
+              </li>
+            ))}
+          </ul>
+
           <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold uppercase text-texto/70">
             {nombresDias.map((d) => (
               <span key={d}>{d}</span>
             ))}
           </div>
           <div className="grid grid-cols-7 gap-1">
-            {dias.map((d) => {
-              const delDia = citas.filter((c) => mismoDia(new Date(c.inicio), d));
+            {dias.map((d, i) => {
+              const delDia = citas
+                .filter((c) => mismoDia(new Date(c.inicio), d))
+                .sort((x, y) => new Date(x.inicio).getTime() - new Date(y.inicio).getTime());
               const fuera = d.getMonth() !== mes.getMonth();
+              // Las dos últimas columnas abren la ventanita hacia la izquierda para no salirse de la pantalla.
+              const alineacion = i % 7 >= 5 ? "right-0" : "left-1/2 -translate-x-1/2";
               return (
                 <div
                   key={d.toISOString()}
-                  className={`flex min-h-16 flex-col items-center gap-1 rounded-lg border p-1 sm:min-h-20 ${
-                    mismoDia(d, hoy) ? "border-azul bg-azul/10" : "border-oscuro/10 bg-white"
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={Boolean(diaSel && mismoDia(d, diaSel))}
+                  aria-label={d.toLocaleDateString(idioma, { weekday: "long", day: "numeric", month: "long" })}
+                  onClick={() => elegirDia(d)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      elegirDia(d);
+                    }
+                  }}
+                  className={`group relative flex min-h-16 cursor-pointer flex-col items-center gap-1 rounded-lg border p-1 hover:border-azul focus:outline-none focus-visible:ring-2 focus-visible:ring-azul sm:min-h-20 ${
+                    diaSel && mismoDia(d, diaSel)
+                      ? "border-azul bg-azul/25 ring-2 ring-azul"
+                      : mismoDia(d, hoy)
+                        ? "border-azul bg-azul/10"
+                        : "border-oscuro/10 bg-white"
                   } ${fuera ? "opacity-40" : ""}`}
                 >
                   <span className="text-sm font-semibold text-oscuro">{d.getDate()}</span>
                   {delDia.length > 0 && (
-                    <span className="rounded-full bg-azul px-2 py-0.5 text-xs font-semibold text-white">
-                      {delDia.length}
-                    </span>
+                    <>
+                      <span className="flex flex-wrap justify-center gap-1">
+                        {ESTADOS.map((e) => {
+                          const n = delDia.filter((c) => c.estado === e).length;
+                          return (
+                            n > 0 && (
+                              <span
+                                key={e}
+                                title={p.citasGestion.estados[e]}
+                                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COLOR_ESTADO[e].pastilla}`}
+                              >
+                                <span className="sr-only">{p.citasGestion.estados[e]}: </span>
+                                {n}
+                              </span>
+                            )
+                          );
+                        })}
+                      </span>
+                      <ul
+                        role="tooltip"
+                        className={`pointer-events-none absolute top-full z-20 mt-1 hidden w-56 max-w-[70vw] flex-col gap-1 rounded-xl border border-oscuro/15 bg-white p-3 text-left text-xs shadow-lg group-hover:flex group-focus:flex ${alineacion}`}
+                      >
+                        {delDia.map((c) => (
+                          <li key={c.id} className="flex flex-col">
+                            <span className="font-bold text-oscuro">{nombreDe(c.paciente)}</span>
+                            <span className="text-texto/80">
+                              {hora(c.inicio)}–{hora(c.fin)}
+                            </span>
+                            <span
+                              className={`mt-0.5 w-fit rounded-full px-2 py-0.5 font-semibold ${colorDe(c.estado).etiqueta}`}
+                            >
+                              {p.citasGestion.estados[c.estado as (typeof ESTADOS)[number]] ?? c.estado}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
                   )}
                 </div>
               );
@@ -814,8 +1044,11 @@ function PanelProfesionalInterno({
 
           <FormularioCita
             t={p.citasGestion}
-            pacientes={(pacientes ?? []).map((a) => ({ id: a.paciente_id, nombre: nombreDe(a.paciente) }))}
+            pacientes={(pacientes ?? []).filter((a) => !a.alta_en).map((a) => ({ id: a.paciente_id, nombre: nombreDe(a.paciente) }))}
             alCrear={crearCita}
+            dia={diaSel}
+            idioma={idioma}
+            alQuitarDia={() => setDiaSel(null)}
           />
 
           <div className="rounded-2xl bg-white p-5 shadow-sm">
@@ -835,6 +1068,7 @@ function PanelProfesionalInterno({
                     t={p.citasGestion}
                     etiquetaFecha={`${fechaCorta(c.inicio)} · ${hora(c.inicio)}–${hora(c.fin)}`}
                     nombre={nombreDe(c.paciente)}
+                    idioma={idioma}
                     alCambiar={actualizarCita}
                   />
                 ))}
@@ -862,6 +1096,7 @@ function PanelProfesionalInterno({
           <h3 className="text-xl font-bold text-oscuro">{p.pacientes.titulo}</h3>
           <FormularioNuevoPaciente
             t={p.nuevoPaciente}
+            tc={t.cuentas}
             alCrear={alCrearPaciente}
             alTerminar={() => setRecargaPacientes((n) => n + 1)}
           />
@@ -873,19 +1108,37 @@ function PanelProfesionalInterno({
             ) : pacientes.length === 0 ? (
               <p className="text-texto/80">{p.pacientes.vacio}</p>
             ) : (
-              <ul className="flex flex-col gap-3">
-                {pacientes.map((a) => (
-                  <FilaPaciente
-                    key={a.paciente_id}
-                    a={a}
-                    t={p.pacientesAcciones}
-                    nombre={nombreDe(a.paciente)}
-                    desde={`${p.pacientes.desde} ${new Date(a.creado_en).toLocaleDateString(idioma, { day: "numeric", month: "short", year: "numeric" })}`}
-                    alGuardarNombre={guardarNombrePaciente}
-                    alDesvincular={desvincularPaciente}
-                  />
-                ))}
-              </ul>
+              <>
+                {[
+                  { titulo: null, lista: pacientes.filter((a) => !a.alta_en) },
+                  { titulo: p.pacientes.dadosDeAlta, lista: pacientes.filter((a) => a.alta_en) },
+                ].map(
+                  (grupo) =>
+                    grupo.lista.length > 0 && (
+                      <div key={grupo.titulo ?? "activos"} className="mt-4 first:mt-0">
+                        {grupo.titulo && <h4 className="mb-3 font-bold text-oscuro">{grupo.titulo}</h4>}
+                        <ul className="flex flex-col gap-3">
+                          {grupo.lista.map((a) => (
+                            <FilaPaciente
+                              key={a.paciente_id}
+                              a={a}
+                              t={p.pacientesAcciones}
+                              nombre={nombreDe(a.paciente)}
+                              desde={`${p.pacientes.desde} ${new Date(a.creado_en).toLocaleDateString(idioma, { day: "numeric", month: "short", year: "numeric" })}`}
+                              alGuardarNombre={guardarNombrePaciente}
+                              alDesvincular={desvincularPaciente}
+                              alCambiarAlta={cambiarAltaPaciente}
+                              tc={t.cuentas}
+                              alRestablecer={alRestablecer}
+                              alCambiarActivo={alCambiarActivo}
+                              alTerminar={() => setRecargaPacientes((n) => n + 1)}
+                            />
+                          ))}
+                        </ul>
+                      </div>
+                    ),
+                )}
+              </>
             )}
           </div>
           <p className="text-sm text-texto/80">{p.pacientes.nota}</p>
@@ -979,6 +1232,8 @@ export default function PanelProfesional({
   especialidades,
   alSalir,
   alCrearPaciente,
+  alRestablecer,
+  alCambiarActivo,
 }: {
   lang: Locale;
   t: Dictionary["miEspacio"];
@@ -987,6 +1242,8 @@ export default function PanelProfesional({
   especialidades: Opcion[];
   alSalir: () => void | Promise<void>;
   alCrearPaciente: AccionNuevoPaciente;
+  alRestablecer: AccionRestablecer;
+  alCambiarActivo: AccionActivo;
 }) {
   const [sb, setSb] = useState<SupabaseClient | null>(null);
   useEffect(() => setSb(supabase()), []);
@@ -1002,6 +1259,8 @@ export default function PanelProfesional({
       especialidades={especialidades}
       alSalir={alSalir}
       alCrearPaciente={alCrearPaciente}
+      alRestablecer={alRestablecer}
+      alCambiarActivo={alCambiarActivo}
     />
   );
 }

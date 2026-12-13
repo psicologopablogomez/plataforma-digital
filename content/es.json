@@ -536,7 +536,8 @@
         "confirmar": "Falta confirmar tu correo. Revisa tu bandeja de entrada.",
         "intentos": "Hubo demasiados intentos. Espera unos minutos e inténtalo otra vez.",
         "otro": "No pudimos iniciar tu sesión. Inténtalo de nuevo en un momento.",
-        "noListo": "El acceso todavía no está disponible en este momento. Puedes ver la vista de ejemplo."
+        "noListo": "El acceso todavía no está disponible en este momento. Puedes ver la vista de ejemplo.",
+        "desactivada": "Tu cuenta está desactivada. Escribe a quien te atiende o a contacto@senderomente.com."
       },
       "registrar": "¿Aún no tienes cuenta? Créala aquí",
       "olvido": "Si olvidaste tu contraseña, escríbenos a contacto@senderomente.com."
@@ -650,7 +651,8 @@
         "titulo": "Pacientes asignados",
         "vacio": "Todavía no tienes pacientes asignados. Cuando se te asigne alguien, aparecerá aquí.",
         "desde": "Asignado el",
-        "nota": "Solo ves el nombre y el correo. Las notas clínicas no se guardan en esta plataforma."
+        "nota": "Solo ves el nombre y el correo. Las notas clínicas no se guardan en esta plataforma.",
+        "dadosDeAlta": "Dados de alta"
       },
       "perfil": {
         "titulo": "Mi perfil profesional",
@@ -690,7 +692,12 @@
           "realizada": "Realizada",
           "cancelada": "Cancelada",
           "no_asistio": "No asistió"
-        }
+        },
+        "nuevaEl": "Nueva cita el",
+        "hora": "Hora",
+        "otraFecha": "Usar otra fecha",
+        "pista": "Consejo: haz clic en un día del calendario para crear la cita ese día.",
+        "fecha": "Fecha"
       },
       "pacientesAcciones": {
         "editarNombre": "Editar nombre",
@@ -700,11 +707,16 @@
         "desvincular": "Desvincular",
         "confirmar": "¿Desvincular a este paciente? Dejarás de verlo y de poder crearle citas. Sus citas pasadas se conservan.",
         "si": "Sí, desvincular",
-        "error": "No pudimos completar la acción. Inténtalo de nuevo."
+        "error": "No pudimos completar la acción. Inténtalo de nuevo.",
+        "alta": "Dar de alta",
+        "altaEl": "Alta el",
+        "reactivar": "Reactivar",
+        "confirmarAlta": "¿Dar de alta a este paciente? Terminó su proceso: sus citas programadas que aún no ocurren se cancelarán y no podrás crearle citas nuevas. Conserva su cuenta y su historial, y puedes reactivarlo cuando quieras.",
+        "siAlta": "Sí, dar de alta"
       },
       "nuevoPaciente": {
-        "titulo": "Dar de alta a un paciente",
-        "texto": "Le enviaremos una invitación por correo para que elija su contraseña. Quedará asignado a ti.",
+        "titulo": "Agregar un paciente",
+        "texto": "Crea su cuenta y queda en tu lista de pacientes. Tú eliges cómo entregarle el acceso.",
         "correo": "Correo del paciente",
         "nombre": "Nombre (opcional)",
         "boton": "Enviar invitación",
@@ -717,7 +729,11 @@
           "sinPermiso": "No tienes permiso para esta acción.",
           "otro": "No pudimos enviar la invitación. Inténtalo de nuevo en un momento.",
           "limite": "Por ahora no se pueden enviar más correos. Inténtalo de nuevo en un rato."
-        }
+        },
+        "metodo": "Cómo darle acceso",
+        "metodoClave": "Contraseña provisional: la cuenta queda lista y te damos un mensaje para enviarle por WhatsApp. Tendrá que cambiarla al entrar.",
+        "metodoInvitacion": "Invitación por correo: recibe un correo para elegir su contraseña.",
+        "botonClave": "Crear cuenta"
       }
     },
     "registro": {
@@ -758,6 +774,35 @@
         "distinta": "Las dos contraseñas no coinciden.",
         "igual": "Elige una contraseña distinta a la anterior.",
         "otro": "No pudimos guardar tu contraseña. Inténtalo de nuevo."
+      },
+      "aviso": "Estás usando una contraseña provisional. Por seguridad, elige ahora la tuya."
+    },
+    "desactivada": {
+      "titulo": "Tu cuenta está desactivada",
+      "texto": "Por ahora no puedes entrar. Escribe a quien te atiende o a contacto@senderomente.com y la revisamos."
+    },
+    "cuentas": {
+      "mensajeTitulo": "Mensaje para enviar por WhatsApp",
+      "avisoUnaVez": "La contraseña provisional se muestra solo ahora y no se guarda. Cópiala y envíala; si se pierde, restablece la contraseña.",
+      "copiar": "Copiar mensaje",
+      "copiado": "¡Copiado!",
+      "restablecer": "Restablecer contraseña",
+      "confirmarRestablecer": "¿Generar una contraseña provisional nueva? La actual dejará de funcionar y la persona tendrá que elegir una propia al entrar.",
+      "siRestablecer": "Sí, restablecer",
+      "desactivar": "Desactivar cuenta",
+      "activar": "Activar cuenta",
+      "confirmarDesactivar": "¿Desactivar esta cuenta? La persona no podrá entrar. Sus citas y datos se conservan y puedes reactivarla cuando quieras.",
+      "confirmarActivar": "¿Activar de nuevo esta cuenta?",
+      "siDesactivar": "Sí, desactivar",
+      "siActivar": "Sí, activar",
+      "cancelar": "Cancelar",
+      "inactiva": "Inactiva",
+      "desactivada": "Cuenta desactivada.",
+      "activada": "Cuenta activada.",
+      "errores": {
+        "sinPermiso": "No tienes permiso para esta acción.",
+        "noConfigurado": "Falta configurar la llave del servidor. Avisa a quien administra la plataforma.",
+        "otro": "No pudimos completar la acción. Inténtalo de nuevo."
       }
     }
   },

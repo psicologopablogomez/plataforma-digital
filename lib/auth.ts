@@ -24,6 +24,8 @@ export type Contexto = {
   nombre: string | null;
   principal: Rol | null;
   roles: Rol[]; // principal primero, luego los adicionales; vacío si aún no hay perfil
+  activo: boolean; // false = cuenta desactivada por el administrador
+  debeCambiarClave: boolean; // true = tiene una contraseña provisional y debe cambiarla
 };
 
 const esRol = (v: unknown): v is Rol => ROLES.includes(v as Rol);
@@ -38,7 +40,7 @@ export const obtenerContexto = cache(async (): Promise<Contexto | null> => {
 
   const { data: perfil } = await sb
     .from("perfiles")
-    .select("nombre, rol_principal, roles_adicionales")
+    .select("nombre, rol_principal, roles_adicionales, activo, debe_cambiar_clave")
     .eq("id", auth.user.id)
     .maybeSingle();
 
@@ -51,6 +53,8 @@ export const obtenerContexto = cache(async (): Promise<Contexto | null> => {
     nombre: (perfil?.nombre as string | null | undefined) ?? null,
     principal,
     roles,
+    activo: perfil?.activo !== false,
+    debeCambiarClave: perfil?.debe_cambiar_clave === true,
   };
 });
 
@@ -65,6 +69,10 @@ export async function vistaActiva(ctx: Contexto): Promise<Rol | null> {
 export async function requerirRol(lang: string, rol: Rol): Promise<Contexto> {
   const ctx = await obtenerContexto();
   if (!ctx) redirect(`/${lang}/ingresar`);
+  // Cuenta desactivada: la pantalla de ingreso explica qué pasa y deja salir.
+  if (!ctx.activo) redirect(`/${lang}/ingresar`);
+  // Contraseña provisional: hasta cambiarla no se entra a ninguna otra pantalla.
+  if (ctx.debeCambiarClave) redirect(`/${lang}/cuenta/clave`);
   if (!ctx.roles.includes(rol)) redirect(`/${lang}`);
   return ctx;
 }

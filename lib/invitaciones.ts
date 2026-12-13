@@ -7,7 +7,7 @@ export type CodigoInvitacion = "ok" | "existe" | "invalido" | "noConfigurado" | 
 
 export const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-async function origenDelSitio() {
+export async function origenDelSitio() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");

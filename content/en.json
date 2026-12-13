@@ -536,7 +536,8 @@
         "confirmar": "Your email still needs to be confirmed. Check your inbox.",
         "intentos": "Too many attempts. Wait a few minutes and try again.",
         "otro": "We couldn't sign you in. Please try again in a moment.",
-        "noListo": "Sign-in is not available right now. You can see the sample view."
+        "noListo": "Sign-in is not available right now. You can see the sample view.",
+        "desactivada": "Your account is deactivated. Write to the person who treats you or to contacto@senderomente.com."
       },
       "registrar": "Don’t have an account yet? Create one here",
       "olvido": "If you forgot your password, write to us at contacto@senderomente.com."
@@ -650,7 +651,8 @@
         "titulo": "Assigned patients",
         "vacio": "You have no assigned patients yet. When someone is assigned to you, they will appear here.",
         "desde": "Assigned on",
-        "nota": "You only see their name and email. Clinical notes are not stored on this platform."
+        "nota": "You only see their name and email. Clinical notes are not stored on this platform.",
+        "dadosDeAlta": "Discharged"
       },
       "perfil": {
         "titulo": "My professional profile",
@@ -690,7 +692,12 @@
           "realizada": "Completed",
           "cancelada": "Cancelled",
           "no_asistio": "No-show"
-        }
+        },
+        "nuevaEl": "New appointment on",
+        "hora": "Time",
+        "otraFecha": "Use another date",
+        "pista": "Tip: click a day on the calendar to create the appointment on that day.",
+        "fecha": "Date"
       },
       "pacientesAcciones": {
         "editarNombre": "Edit name",
@@ -700,11 +707,16 @@
         "desvincular": "Unlink",
         "confirmar": "Unlink this patient? You will stop seeing them and won’t be able to create appointments for them. Past appointments are kept.",
         "si": "Yes, unlink",
-        "error": "We couldn’t complete that. Please try again."
+        "error": "We couldn’t complete that. Please try again.",
+        "alta": "Discharge",
+        "altaEl": "Discharged on",
+        "reactivar": "Reactivate",
+        "confirmarAlta": "Discharge this patient? They finished their process: their scheduled appointments that haven’t happened yet will be cancelled and you won’t be able to create new ones. They keep their account and history, and you can reactivate them at any time.",
+        "siAlta": "Yes, discharge"
       },
       "nuevoPaciente": {
         "titulo": "Add a patient",
-        "texto": "We will email them an invitation to choose their password. They will be assigned to you.",
+        "texto": "Create their account and they join your patient list. You choose how to give them access.",
         "correo": "Patient’s email",
         "nombre": "Name (optional)",
         "boton": "Send invitation",
@@ -717,7 +729,11 @@
           "sinPermiso": "You don’t have permission for this action.",
           "otro": "We couldn’t send the invitation. Please try again in a moment.",
           "limite": "No more emails can be sent right now. Please try again in a while."
-        }
+        },
+        "metodo": "How to give access",
+        "metodoClave": "Temporary password: the account is ready and we give you a message to send on WhatsApp. They will have to change it when signing in.",
+        "metodoInvitacion": "Email invitation: they receive an email to choose their password.",
+        "botonClave": "Create account"
       }
     },
     "registro": {
@@ -758,6 +774,35 @@
         "distinta": "The two passwords don’t match.",
         "igual": "Choose a password different from the previous one.",
         "otro": "We couldn’t save your password. Please try again."
+      },
+      "aviso": "You are using a temporary password. For your security, choose your own now."
+    },
+    "desactivada": {
+      "titulo": "Your account is deactivated",
+      "texto": "You can’t sign in for now. Write to the person who treats you or to contacto@senderomente.com and we will look into it."
+    },
+    "cuentas": {
+      "mensajeTitulo": "Message to send on WhatsApp",
+      "avisoUnaVez": "The temporary password is shown only now and is not saved. Copy it and send it; if it is lost, reset the password.",
+      "copiar": "Copy message",
+      "copiado": "Copied!",
+      "restablecer": "Reset password",
+      "confirmarRestablecer": "Generate a new temporary password? The current one will stop working and the person will have to choose their own when signing in.",
+      "siRestablecer": "Yes, reset",
+      "desactivar": "Deactivate account",
+      "activar": "Activate account",
+      "confirmarDesactivar": "Deactivate this account? The person will not be able to sign in. Their appointments and data are kept and you can reactivate it at any time.",
+      "confirmarActivar": "Activate this account again?",
+      "siDesactivar": "Yes, deactivate",
+      "siActivar": "Yes, activate",
+      "cancelar": "Cancel",
+      "inactiva": "Inactive",
+      "desactivada": "Account deactivated.",
+      "activada": "Account activated.",
+      "errores": {
+        "sinPermiso": "You don’t have permission for this action.",
+        "noConfigurado": "The server key is not configured. Let the platform administrator know.",
+        "otro": "We couldn’t complete the action. Please try again."
       }
     }
   },

@@ -6,7 +6,6 @@ import {
   actualizarCitaAdmin,
   crearAsignacion,
   crearCitaAdmin,
-  crearCuenta,
   editarPerfilAdmin,
   eliminarCitaAdmin,
   eliminarCuenta,
@@ -21,6 +20,9 @@ import { estilosBoton } from "@/components/Button";
 import SelectorVista from "@/components/SelectorVista";
 import CampoFechaHora from "@/components/CampoFechaHora";
 import OpcionesAdmin from "@/components/OpcionesAdmin";
+import AgregarPersona from "@/components/AgregarPersona";
+import AccionesCuenta from "@/components/AccionesCuenta";
+import { cambiarActivo, crearCuentaAdmin, restablecerClave } from "@/lib/acciones-cuentas";
 import { opcionesDelCatalogo } from "@/lib/opciones";
 
 export function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
@@ -39,6 +41,7 @@ type Perfil = {
   nombre: string | null;
   rol_principal: Rol;
   roles_adicionales: Rol[];
+  activo: boolean;
 };
 
 const AVISOS: Record<string, string> = {
@@ -74,7 +77,7 @@ export default async function Admin({
 
   const sb = await clienteServidor();
   const [perfilesRes, asignRes, citasRes, proRes] = await Promise.all([
-    sb!.from("perfiles").select("id, correo, nombre, rol_principal, roles_adicionales").order("creado_en"),
+    sb!.from("perfiles").select("id, correo, nombre, rol_principal, roles_adicionales, activo").order("creado_en"),
     sb!.from("asignaciones").select("profesional_id, paciente_id, creado_en").order("creado_en", { ascending: false }),
     sb!
       .from("citas")
@@ -136,46 +139,11 @@ export default async function Admin({
           Eliminar una cuenta borra también sus asignaciones y sus citas, y no se puede deshacer.
         </p>
 
-        <form action={crearCuenta.bind(null, lang)} className={`${tarjeta} flex flex-col gap-4`}>
-          <h3 className="font-bold text-oscuro">Agregar una persona</h3>
-          <p className="text-sm text-texto/80">
-            Recibirá un correo de invitación para elegir su propia contraseña. Tú no ves ni defines contraseñas.
-          </p>
-          <div className="flex flex-wrap items-end gap-4">
-            <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
-              Correo
-              <input name="correo" type="email" required autoComplete="off" className={`${campo} w-72`} />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
-              Nombre (opcional)
-              <input name="nombre" type="text" maxLength={120} autoComplete="off" className={`${campo} w-64`} />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
-              Rol principal
-              <select name="principal" defaultValue="paciente" className={campo}>
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {t.miEspacio.roles[r]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <fieldset className="flex flex-col gap-1">
-              <legend className="text-sm font-semibold text-oscuro">Roles adicionales</legend>
-              <div className="flex flex-wrap gap-3">
-                {ROLES.map((r) => (
-                  <label key={r} className="flex min-h-11 items-center gap-2 text-sm">
-                    <input type="checkbox" name="adicionales" value={r} className="h-5 w-5 accent-azul" />
-                    {t.miEspacio.roles[r]}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <button type="submit" className={estilosBoton("principal", "py-2")}>
-              Enviar invitación
-            </button>
-          </div>
-        </form>
+        <AgregarPersona
+          accion={crearCuentaAdmin.bind(null, lang)}
+          roles={ROLES.map((r) => ({ id: r, etiqueta: t.miEspacio.roles[r] }))}
+          t={t.miEspacio.cuentas}
+        />
         {perfiles.map((p) => {
           const esYo = p.id === ctx.id;
           return (
@@ -183,6 +151,11 @@ export default async function Admin({
               <p className="font-semibold text-oscuro">
                 {nombreDe(p)}
                 {esYo && <span className="ml-2 rounded-full bg-turquesa/20 px-2 py-0.5 text-xs">tú</span>}
+                {!p.activo && (
+                  <span className="ml-2 rounded-full bg-yellow-200 px-2 py-0.5 text-xs font-semibold text-yellow-900">
+                    {t.miEspacio.cuentas.inactiva}
+                  </span>
+                )}
               </p>
               <p className="text-sm text-texto/80">{p.correo}</p>
               {esYo ? (
@@ -234,6 +207,17 @@ export default async function Admin({
                       Eliminar cuenta
                     </button>
                   </form>
+                </div>
+              )}
+              {!esYo && (
+                <div className="mt-4">
+                  <AccionesCuenta
+                    usuario={p.id}
+                    activo={p.activo}
+                    t={t.miEspacio.cuentas}
+                    alRestablecer={restablecerClave.bind(null, lang)}
+                    alCambiarActivo={cambiarActivo.bind(null, lang)}
+                  />
                 </div>
               )}
               <details className="mt-4">
