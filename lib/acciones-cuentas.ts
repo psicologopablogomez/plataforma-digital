@@ -3,7 +3,7 @@
 import { obtenerContexto, ROLES, type Contexto, type Rol } from "@/lib/auth";
 import { isLocale } from "@/lib/i18n";
 import { clienteAdmin } from "@/lib/supabase/admin";
-import { crearCuentaConClave, fijarActivo, nuevaClaveProvisional } from "@/lib/cuentas";
+import { cambiarCorreoCuenta, crearCuentaConClave, fijarActivo, nuevaClaveProvisional } from "@/lib/cuentas";
 import { CORREO_VALIDO, invitarCuenta, origenDelSitio } from "@/lib/invitaciones";
 import { mensajeWhatsApp } from "@/lib/mensajes-cuenta";
 
@@ -135,5 +135,17 @@ export async function cambiarActivo(lang: string, objetivo: string, activo: bool
   const ctx = await llamante();
   if (!ctx || !(await puedeGestionar(ctx, objetivo))) return { codigo: "sinPermiso" };
   const r = await fijarActivo(objetivo, activo);
+  return { codigo: r.codigo === "ok" ? "ok" : r.codigo, detalle: r.detalle };
+}
+
+// Solo el superadministrador cambia el correo de otra persona (queda confirmado, sin enviar correos).
+// No puede cambiar el suyo: un error de tecleo lo dejaría sin poder entrar.
+export async function cambiarCorreo(lang: string, objetivo: string, correo: string): Promise<ResultadoCuenta> {
+  void lang;
+  const ctx = await llamante();
+  if (!ctx || !ctx.roles.includes("superadministrador") || !objetivo || objetivo === ctx.id) return { codigo: "sinPermiso" };
+  const limpio = correo.trim();
+  if (!CORREO_VALIDO.test(limpio)) return { codigo: "invalido" };
+  const r = await cambiarCorreoCuenta(objetivo, limpio);
   return { codigo: r.codigo === "ok" ? "ok" : r.codigo, detalle: r.detalle };
 }

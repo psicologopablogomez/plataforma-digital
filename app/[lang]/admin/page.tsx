@@ -22,7 +22,8 @@ import CampoFechaHora from "@/components/CampoFechaHora";
 import OpcionesAdmin from "@/components/OpcionesAdmin";
 import AgregarPersona from "@/components/AgregarPersona";
 import AccionesCuenta from "@/components/AccionesCuenta";
-import { cambiarActivo, crearCuentaAdmin, restablecerClave } from "@/lib/acciones-cuentas";
+import CambiarCorreo from "@/components/CambiarCorreo";
+import { cambiarActivo, cambiarCorreo, crearCuentaAdmin, restablecerClave } from "@/lib/acciones-cuentas";
 import { opcionesDelCatalogo } from "@/lib/opciones";
 
 export function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
@@ -217,6 +218,17 @@ export default async function Admin({
                     t={t.miEspacio.cuentas}
                     alRestablecer={restablecerClave.bind(null, lang)}
                     alCambiarActivo={cambiarActivo.bind(null, lang)}
+                  />
+                </div>
+              )}
+              {!esYo && (
+                <div className="mt-3">
+                  <CambiarCorreo
+                    usuario={p.id}
+                    correoActual={p.correo}
+                    t={t.miEspacio.cuentas.correo}
+                    tErrores={t.miEspacio.cuentas.errores}
+                    alCambiar={cambiarCorreo.bind(null, lang)}
                   />
                 </div>
               )}

@@ -126,3 +126,28 @@ export async function marcarClaveCambiada(usuario: string): Promise<boolean> {
   const { error } = await sb.from("perfiles").update({ debe_cambiar_clave: false }).eq("id", usuario);
   return !error;
 }
+
+// Cambia el correo de una cuenta: queda confirmado de inmediato (no se envía ningún correo) y se
+// actualiza también el correo del perfil. Si el perfil no se puede actualizar, se devuelve el correo
+// anterior para que Supabase Auth y el perfil nunca queden con correos distintos.
+export async function cambiarCorreoCuenta(usuario: string, correo: string): Promise<{ codigo: CodigoCuenta; detalle?: string }> {
+  const sb = admin();
+  if (!sb) return { codigo: "noConfigurado" };
+  const nuevo = correo.trim().toLowerCase();
+  const { data: actual, error: e0 } = await sb.auth.admin.getUserById(usuario);
+  const anterior = actual?.user?.email;
+  if (e0 || !anterior) return { codigo: "otro", detalle: e0?.message ?? "No se encontró la cuenta." };
+  if (anterior.toLowerCase() === nuevo) return { codigo: "ok" };
+
+  const { error } = await sb.auth.admin.updateUserById(usuario, { email: nuevo, email_confirm: true });
+  if (error) {
+    const yaExiste = error.code === "email_exists" || /already|registered|exists/i.test(error.message);
+    return { codigo: yaExiste ? "existe" : "otro", detalle: error.message };
+  }
+  const { error: e2 } = await sb.from("perfiles").update({ correo: nuevo }).eq("id", usuario);
+  if (e2) {
+    await sb.auth.admin.updateUserById(usuario, { email: anterior, email_confirm: true });
+    return { codigo: "otro", detalle: e2.message };
+  }
+  return { codigo: "ok" };
+}

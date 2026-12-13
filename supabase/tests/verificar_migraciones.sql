@@ -28,4 +28,23 @@ select
   exists (
     select 1 from pg_proc where proname = 'tiene_rol' and pronamespace = 'public'::regnamespace
       and prosrc like '%debe_cambiar_clave%'
-  ) as c2_rol_exige_cuenta_activa;
+  ) as c2_rol_exige_cuenta_activa,
+  -- 20261216: panel del profesional v1 (perfil ampliado, pagos, Meet, avisos, fotos)
+  (
+    select count(*) = 8 from information_schema.columns
+    where table_schema = 'public' and table_name = 'perfiles_profesionales'
+      and column_name in ('foto_ruta', 'presentacion', 'servicios', 'zona_horaria', 'idiomas', 'moneda', 'horario', 'enlace_meet')
+  ) as d1_perfil_ampliado,
+  (
+    select count(*) = 5 from information_schema.columns
+    where table_schema = 'public' and table_name = 'citas'
+      and column_name in ('enlace_meet', 'monto', 'pago_estado', 'pago_metodo', 'pagado_en')
+  ) as d2_citas_con_pagos,
+  to_regclass('public.avisos') is not null as d3_tabla_avisos,
+  not has_column_privilege('authenticated', 'public.avisos', 'tipo', 'update')
+    and has_column_privilege('authenticated', 'public.avisos', 'leido_en', 'update') as d4_avisos_solo_marcar_leido,
+  not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'asignaciones' and policyname = 'asignaciones_profesional_desvincular'
+  ) as d5_profesional_no_desvincula,
+  exists (select 1 from storage.buckets where id = 'fotos-profesionales' and file_size_limit = 2097152) as d6_bucket_fotos;

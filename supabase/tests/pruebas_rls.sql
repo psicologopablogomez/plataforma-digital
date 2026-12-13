@@ -168,10 +168,23 @@ begin
   r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede mover una asignación hacia otro paciente\n';
   delete from public.asignaciones where profesional_id = p1 and paciente_id = x;
   get diagnostics n = row_count;
-  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional puede desvincular a su paciente\n';
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO puede desvincular (solo archiva; desvincular es del superadministrador)\n';
+  -- Pagos y enlace de Meet por cita (requiere la migración 20261216)
+  update public.citas set pago_estado = 'pagado', monto = 50, pago_metodo = 'efectivo', enlace_meet = 'https://meet.google.com/abc-defg-hij' where id = c1;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional registra pago y enlace de Meet en su cita\n';
   ok := false;
-  begin insert into public.citas (profesional_id, paciente_id, inicio, fin) values (p1, x, now(), now() + interval '1 hour'); exception when others then ok := true; end;
-  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'tras desvincular, ya no puede crear citas con ese paciente\n';
+  begin update public.citas set pago_estado = 'regalo' where id = c1; exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un estado de pago inválido es rechazado\n';
+  ok := false;
+  begin update public.citas set enlace_meet = 'javascript:alert(1)' where id = c1; exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un enlace que no es https es rechazado\n';
+  update public.citas set pago_estado = 'pagado' where id = c2;
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO puede registrar pagos en citas de otro\n';
+  ok := false;
+  begin insert into public.avisos (usuario_id, tipo) values (p1, 'falso'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'nadie crea avisos desde el navegador\n';
   reset role;
   select rol_principal::text into rol_txt from public.perfiles where id = p1;
   r := r || case when rol_txt = 'profesional' then 'OK    ' else 'FALLA ' end || E'el rol del profesional sigue siendo profesional\n';
@@ -230,6 +243,30 @@ begin
   r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'la cuenta eliminada desapareció\n';
   select count(*) into n from public.perfiles where id = y and rol_principal = 'profesional' and roles_adicionales = '{paciente}';
   r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'cambiar_roles dejó los roles esperados\n';
+
+  -- ===== Avisos (campanita) =====
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  ok := true;
+  begin insert into public.citas (profesional_id, paciente_id, inicio, fin) values (p1, x, now() + interval '2 days', now() + interval '2 days 1 hour'); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el superadministrador crea una cita para un profesional\n';
+  reset role;
+  select count(*) into n from public.avisos where usuario_id = p1 and tipo = 'cita_creada';
+  r := r || case when n >= 1 then 'OK    ' else 'FALLA ' end || E'la cita creada por otra persona genera un aviso al profesional\n';
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.avisos where usuario_id = p1;
+  r := r || case when n >= 1 then 'OK    ' else 'FALLA ' end || E'el profesional ve sus avisos\n';
+  update public.avisos set leido_en = now() where usuario_id = p1 and tipo = 'cita_creada';
+  get diagnostics n = row_count;
+  r := r || case when n >= 1 then 'OK    ' else 'FALLA ' end || E'el profesional marca sus avisos como leídos\n';
+  ok := false;
+  begin update public.avisos set tipo = 'otro' where usuario_id = p1; exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede cambiar el contenido de un aviso\n';
+  perform set_config('request.jwt.claims', json_build_object('sub', p2::text, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.avisos where usuario_id = p1;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro profesional NO ve los avisos ajenos\n';
+  reset role;
 
   -- ===== Informe =====
   fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;
