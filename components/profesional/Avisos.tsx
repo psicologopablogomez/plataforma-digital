@@ -65,7 +65,7 @@ function textoDe(a: Aviso, ctx: ContextoAvisos) {
     ? `${formatoDia(claveDia(a.datos.inicio, tz), idioma, { weekday: "short", day: "numeric", month: "short" })}, ${formatoHora(a.datos.inicio, tz, idioma)}`
     : "";
   const plantillaTipo = t.avisos.tipos[a.tipo] ?? t.avisos.tipos.otro;
-  return plantilla(plantillaTipo, { paciente, fecha: cuando });
+  return plantilla(plantillaTipo, { paciente, fecha: cuando, sesiones: a.datos.sesiones ?? "" });
 }
 
 // Lista de avisos: los no leídos van resaltados y se marcan al tocarlos.

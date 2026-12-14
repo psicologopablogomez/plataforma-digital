@@ -80,4 +80,14 @@ select
     and not has_table_privilege('authenticated', 'public.lotes_sesiones', 'update')
     and not has_function_privilege('authenticated', 'public.consumir_sesion(uuid)', 'execute')
     and not has_function_privilege('authenticated', 'public.devolver_sesion(uuid, uuid)', 'execute')
-  ) as f3_saldo_solo_servidor;
+  ) as f3_saldo_solo_servidor,
+  -- 20261219: Mi espacio del paciente, etapa 3 (pagos)
+  (
+    to_regclass('public.pagos') is not null
+    and to_regclass('public.datos_bancarios') is not null
+    and not has_table_privilege('authenticated', 'public.pagos', 'insert')
+    and not has_table_privilege('authenticated', 'public.pagos', 'update')
+    and not has_function_privilege('authenticated', 'public.acreditar_pago(uuid, uuid)', 'execute')
+  ) as g1_pagos_solo_servidor,
+  exists (select 1 from storage.buckets where id = 'comprobantes' and public = false and file_size_limit = 5242880) as g2_bucket_comprobantes_privado,
+  (select count(*) = 2 from public.datos_bancarios) as g3_datos_bancarios;

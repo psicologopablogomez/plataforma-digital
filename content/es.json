@@ -1187,6 +1187,9 @@
           "mi_cita_creada": "Se agendó una cita para ti: {fecha}.",
           "mi_cita_cambiada": "Cambió la hora de tu cita: ahora es {fecha}.",
           "mi_cita_cancelada": "Se canceló tu cita ({fecha}).",
+          "pago_confirmado": "Tu pago fue confirmado: ya tienes {sesiones} sesión(es) disponible(s).",
+          "pago_rechazado": "No pudimos verificar tu transferencia. Revisa Mis pagos.",
+          "reembolso_pagado": "Tu reembolso fue procesado.",
           "otro": "Tienes un aviso nuevo."
         }
       },
@@ -1207,6 +1210,89 @@
           "otro": "No pudimos cambiarla. Inténtalo de nuevo."
         },
         "olvido": "¿Olvidaste tu contraseña? Escríbenos o pídele a tu profesional que la restablezca: te daremos una provisional para que elijas otra al entrar."
+      },
+      "pagos": {
+        "titulo": "Mis pagos y membresías",
+        "saldoTitulo": "Tus sesiones",
+        "disponibles": "Sesiones disponibles: {n}",
+        "vence": "Próximo vencimiento: {fecha}",
+        "sinSesiones": "Todavía no tienes sesiones disponibles.",
+        "comprarTitulo": "Comprar sesiones",
+        "moneda": "Moneda",
+        "metodo": "Forma de pago",
+        "tarjeta": "Tarjeta",
+        "transferencia": "Transferencia bancaria",
+        "productos": {
+          "sesion": {
+            "nombre": "Sesión individual",
+            "detalle": "1 sesión de 50 minutos"
+          },
+          "plan4": {
+            "nombre": "Plan de 4 sesiones",
+            "detalle": "4 sesiones de 50 minutos"
+          },
+          "plan8": {
+            "nombre": "Plan de 8 sesiones",
+            "detalle": "8 sesiones de 50 minutos"
+          }
+        },
+        "precioNormal": "Precio normal",
+        "descuento": "Descuento del {n} %",
+        "ahorras": "Ahorras",
+        "total": "Total a pagar",
+        "vigencia": "Las sesiones duran 6 meses desde el pago.",
+        "pagarTarjeta": "Pagar con tarjeta",
+        "pagarTransferencia": "Pagar por transferencia",
+        "redirigiendo": "Abriendo el pago seguro…",
+        "soloTarjetaUsd": "Para dólares estadounidenses solo está disponible el pago con tarjeta.",
+        "transferenciaTitulo": "Transferencias por completar",
+        "transferenciaIntro": "Transfiere exactamente {monto} y escribe esta referencia en el concepto: {ref}.",
+        "datosBancarios": "Datos bancarios",
+        "sinDatos": "Los datos bancarios aún no están disponibles. Escríbenos y te los enviamos.",
+        "subirComprobante": "Sube tu comprobante",
+        "archivoAyuda": "Imagen (JPG, PNG o WebP) o PDF, hasta 5 MB.",
+        "enviarComprobante": "Enviar comprobante",
+        "enviando": "Enviando…",
+        "enVerificacion": "Recibimos tu comprobante. Lo estamos verificando y te avisaremos cuando tus sesiones estén disponibles.",
+        "rechazado": "No pudimos verificar este pago. Puedes subir otro comprobante.",
+        "motivo": "Motivo: {motivo}",
+        "cancelarPago": "Cancelar este pago",
+        "historialTitulo": "Historial de pagos",
+        "vacioHistorial": "Aún no tienes pagos.",
+        "estados": {
+          "pendiente": "Pendiente",
+          "verificando": "En verificación",
+          "pagado": "Pagado",
+          "rechazado": "Rechazado",
+          "cancelado": "Cancelado"
+        },
+        "metodos": {
+          "stripe": "Tarjeta",
+          "transferencia": "Transferencia"
+        },
+        "sesionesTitulo": "Mis sesiones",
+        "usadasDe": "{usadas} de {total} usadas",
+        "venceEl": "vence el {fecha}",
+        "vencido": "vencido",
+        "origenes": {
+          "pago_individual": "Sesión individual",
+          "plan": "Plan",
+          "saldo_cancelacion": "Saldo por cancelación",
+          "cortesia": "Cortesía"
+        },
+        "vacioSesiones": "Aquí verás tus sesiones cuando compres una.",
+        "pagoOk": "Gracias. Estamos confirmando tu pago; en unos segundos verás tus sesiones.",
+        "pagoCancelado": "El pago se canceló y no se cobró nada.",
+        "errores": {
+          "sinPermiso": "No tienes permiso para esta acción.",
+          "invalido": "Revisa los datos e inténtalo de nuevo.",
+          "noConfigurado": "El pago con tarjeta aún no está disponible. Usa la transferencia o escríbenos.",
+          "limite": "Tienes demasiados pagos pendientes. Completa o cancela alguno.",
+          "noEncontrado": "No encontramos ese pago o ya cambió. Recarga la página.",
+          "archivo": "El archivo debe ser una imagen o un PDF de máximo 5 MB.",
+          "otro": "No pudimos completar la acción. Inténtalo de nuevo."
+        },
+        "transferenciaCreada": "Listo. Te creamos la transferencia: abajo están los datos bancarios y el espacio para subir tu comprobante."
       }
     }
   },

@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export type Aviso = {
   id: string;
   tipo: string;
-  datos: { paciente?: string; inicio?: string };
+  datos: { paciente?: string; inicio?: string; sesiones?: string };
   creado_en: string;
   leido_en: string | null;
 };

@@ -10,6 +10,7 @@ import { zonaDelNavegador, zonaValida } from "@/lib/profesional/zona";
 import { BotonCampana, PanelAvisos } from "@/components/profesional/Avisos";
 import Proximamente from "./Proximamente";
 import SeccionCitas from "./SeccionCitas";
+import SeccionPagos from "./SeccionPagos";
 import SeccionInicio from "./SeccionInicio";
 import SeccionPerfilPaciente from "./SeccionPerfilPaciente";
 
@@ -37,7 +38,17 @@ function PanelInterno({
   const [profesionales, setProfesionales] = useState<Map<string, string>>(new Map());
   const [errorCarga, setErrorCarga] = useState(false);
   const [verAvisos, setVerAvisos] = useState(false);
+  const [retornoPago, setRetornoPago] = useState<string | null>(null);
   const avisos = useAvisos(sb, usuario.id);
+
+  // Al volver de Stripe (?pago=ok o ?pago=cancelado) se abre Mis pagos.
+  useEffect(() => {
+    const r = new URLSearchParams(window.location.search).get("pago");
+    if (r === "ok" || r === "cancelado") {
+      setRetornoPago(r);
+      setSeccion("pagos");
+    }
+  }, []);
 
   useEffect(() => {
     let activo = true;
@@ -132,7 +143,7 @@ function PanelInterno({
         <SeccionInicio ctx={ctx} consentimientoAceptado={Boolean(perfil.consentimiento_en)} alIr={setSeccion} />
       )}
       {seccion === "citas" && <SeccionCitas ctx={ctx} />}
-      {seccion === "pagos" && <Proximamente ctx={ctx} titulo={tp.secciones.pagos} />}
+      {seccion === "pagos" && <SeccionPagos ctx={ctx} retorno={retornoPago} />}
       {seccion === "escucha" && <Proximamente ctx={ctx} titulo={tp.secciones.escucha} />}
       {seccion === "recursos" && <Proximamente ctx={ctx} titulo={tp.secciones.recursos} />}
       {seccion === "perfil" && <SeccionPerfilPaciente ctx={ctx} perfil={perfil} alGuardar={setPerfil} />}

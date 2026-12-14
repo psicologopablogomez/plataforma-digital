@@ -24,6 +24,8 @@ import AgregarPersona from "@/components/AgregarPersona";
 import AccionesCuenta from "@/components/AccionesCuenta";
 import CambiarCorreo from "@/components/CambiarCorreo";
 import { OtorgarSesiones, TipoCitaCal } from "@/components/AjustesReserva";
+import PagosAdmin, { type PagoPorVerificar, type ReembolsoPendiente } from "@/components/PagosAdmin";
+import { confirmarTransferencia, guardarDatosBancarios, rechazarTransferencia, reembolsarCita, verComprobante } from "@/lib/acciones-pagos-admin";
 import { guardarTipoCitaCal, otorgarSesiones } from "@/lib/acciones-saldo";
 import { cambiarActivo, cambiarCorreo, crearCuentaAdmin, restablecerClave } from "@/lib/acciones-cuentas";
 import { opcionesDelCatalogo } from "@/lib/opciones";
@@ -97,6 +99,20 @@ export default async function Admin({
   for (const l of (lotesRes.data ?? []) as { paciente_id: string; total: number; usadas: number; vence_en: string | null }[]) {
     if (!l.vence_en || l.vence_en > ahoraIso) saldoPorPaciente.set(l.paciente_id, (saldoPorPaciente.get(l.paciente_id) ?? 0) + l.total - l.usadas);
   }
+  // Pagos por verificar, reembolsos pendientes y datos bancarios (solo el superadministrador los puede leer).
+  const [verifRes, reembRes, bancosRes] = await Promise.all([
+    sb!.from("pagos").select("id, paciente_id, producto, sesiones, moneda, monto_total, referencia, comprobante_ruta").eq("estado", "verificando").order("creado_en"),
+    sb!.from("citas").select("id, paciente_id, inicio, lote_id").eq("reembolso_estado", "pendiente").order("inicio"),
+    sb!.from("datos_bancarios").select("pais, texto"),
+  ]);
+  const lotesReemb = (reembRes.data ?? []).map((c) => c.lote_id).filter(Boolean) as string[];
+  const { data: lotesData } = lotesReemb.length
+    ? await sb!.from("lotes_sesiones").select("id, referencia").in("id", lotesReemb)
+    : { data: [] as { id: string; referencia: string | null }[] };
+  const refsPago = (lotesData ?? []).map((l) => l.referencia).filter((r): r is string => Boolean(r) && /^[0-9a-f-]{36}$/.test(r as string));
+  const { data: pagosReemb } = refsPago.length
+    ? await sb!.from("pagos").select("id, metodo, stripe_payment_intent").in("id", refsPago)
+    : { data: [] as { id: string; metodo: string; stripe_payment_intent: string | null }[] };
   const catalogo = opcionesDelCatalogo(t);
   type PerfilPro = { id: string; atenciones: string[]; especialidades: string[]; atenciones_otras: string[]; especialidades_otras: string[] };
   const proPorId = new Map(((proRes.data ?? []) as PerfilPro[]).map((x) => [x.id, x]));
@@ -108,6 +124,28 @@ export default async function Admin({
   const pacientes = perfiles.filter((p) => roles(p).includes("paciente"));
   const fecha = (iso: string) =>
     new Date(iso).toLocaleString(lang === "es" ? "es" : "en", { dateStyle: "medium", timeStyle: "short" });
+  const nombrePac = (id: string) => nombreDe(porId.get(id));
+  const porVerificar: PagoPorVerificar[] = (verifRes.data ?? []).map((p) => ({
+    id: p.id as string,
+    paciente: nombrePac(p.paciente_id as string),
+    producto: p.producto as string,
+    sesiones: p.sesiones as number,
+    moneda: p.moneda as PagoPorVerificar["moneda"],
+    monto: Number(p.monto_total),
+    referencia: p.referencia as string,
+    tieneComprobante: Boolean(p.comprobante_ruta),
+  }));
+  const reembolsos: ReembolsoPendiente[] = (reembRes.data ?? []).map((c) => {
+    const lote = (lotesData ?? []).find((l) => l.id === c.lote_id);
+    const pago = (pagosReemb ?? []).find((p) => p.id === lote?.referencia);
+    return {
+      id: c.id as string,
+      paciente: nombrePac(c.paciente_id as string),
+      cuando: fecha(c.inicio as string),
+      origen: pago?.metodo === "stripe" && pago.stripe_payment_intent ? "stripe" : "manual",
+    };
+  });
+  const bancos = { CO: "", AU: "", ...Object.fromEntries((bancosRes.data ?? []).map((x) => [x.pais as string, x.texto as string])) };
   const hayError = perfilesRes.error || asignRes.error || citasRes.error || proRes.error;
 
   return (
@@ -294,6 +332,23 @@ export default async function Admin({
             </div>
           );
         })}
+      </section>
+
+      {/* ---------- Pagos ---------- */}
+      <section className="mb-10 flex flex-col gap-4">
+        <h2 className="text-2xl font-bold text-oscuro">Pagos y reembolsos</h2>
+        <PagosAdmin
+          porVerificar={porVerificar}
+          reembolsos={reembolsos}
+          bancos={bancos}
+          acciones={{
+            confirmar: confirmarTransferencia,
+            rechazar: rechazarTransferencia,
+            ver: verComprobante,
+            reembolsar: reembolsarCita,
+            guardarBanco: guardarDatosBancarios,
+          }}
+        />
       </section>
 
       {/* ---------- Asignaciones ---------- */}

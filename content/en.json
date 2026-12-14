@@ -1187,6 +1187,9 @@
           "mi_cita_creada": "An appointment was scheduled for you: {fecha}.",
           "mi_cita_cambiada": "Your appointment time changed: now {fecha}.",
           "mi_cita_cancelada": "Your appointment was cancelled ({fecha}).",
+          "pago_confirmado": "Your payment was confirmed: you now have {sesiones} session(s) available.",
+          "pago_rechazado": "We could not verify your transfer. Check My payments.",
+          "reembolso_pagado": "Your refund was processed.",
           "otro": "You have a new notification."
         }
       },
@@ -1207,6 +1210,89 @@
           "otro": "We couldn't change it. Try again."
         },
         "olvido": "Forgot your password? Write to us or ask your professional to reset it: we'll give you a temporary one so you can choose a new one when you sign in."
+      },
+      "pagos": {
+        "titulo": "My payments and memberships",
+        "saldoTitulo": "Your sessions",
+        "disponibles": "Sessions available: {n}",
+        "vence": "Next expiry: {fecha}",
+        "sinSesiones": "You have no sessions available yet.",
+        "comprarTitulo": "Buy sessions",
+        "moneda": "Currency",
+        "metodo": "Payment method",
+        "tarjeta": "Card",
+        "transferencia": "Bank transfer",
+        "productos": {
+          "sesion": {
+            "nombre": "Individual session",
+            "detalle": "1 session of 50 minutes"
+          },
+          "plan4": {
+            "nombre": "Plan of 4 sessions",
+            "detalle": "4 sessions of 50 minutes"
+          },
+          "plan8": {
+            "nombre": "Plan of 8 sessions",
+            "detalle": "8 sessions of 50 minutes"
+          }
+        },
+        "precioNormal": "Regular price",
+        "descuento": "{n} % discount",
+        "ahorras": "You save",
+        "total": "Total to pay",
+        "vigencia": "Sessions are valid for 6 months from payment.",
+        "pagarTarjeta": "Pay by card",
+        "pagarTransferencia": "Pay by bank transfer",
+        "redirigiendo": "Opening secure payment…",
+        "soloTarjetaUsd": "For US dollars only card payment is available.",
+        "transferenciaTitulo": "Transfers to complete",
+        "transferenciaIntro": "Transfer exactly {monto} and write this reference in the description: {ref}.",
+        "datosBancarios": "Bank details",
+        "sinDatos": "The bank details are not available yet. Write to us and we will send them.",
+        "subirComprobante": "Upload your receipt",
+        "archivoAyuda": "Image (JPG, PNG or WebP) or PDF, up to 5 MB.",
+        "enviarComprobante": "Send receipt",
+        "enviando": "Sending…",
+        "enVerificacion": "We received your receipt. We are verifying it and will let you know when your sessions are available.",
+        "rechazado": "We could not verify this payment. You can upload another receipt.",
+        "motivo": "Reason: {motivo}",
+        "cancelarPago": "Cancel this payment",
+        "historialTitulo": "Payment history",
+        "vacioHistorial": "You have no payments yet.",
+        "estados": {
+          "pendiente": "Pending",
+          "verificando": "Being verified",
+          "pagado": "Paid",
+          "rechazado": "Rejected",
+          "cancelado": "Cancelled"
+        },
+        "metodos": {
+          "stripe": "Card",
+          "transferencia": "Transfer"
+        },
+        "sesionesTitulo": "My sessions",
+        "usadasDe": "{usadas} of {total} used",
+        "venceEl": "expires on {fecha}",
+        "vencido": "expired",
+        "origenes": {
+          "pago_individual": "Individual session",
+          "plan": "Plan",
+          "saldo_cancelacion": "Cancellation credit",
+          "cortesia": "Courtesy"
+        },
+        "vacioSesiones": "You will see your sessions here once you buy one.",
+        "pagoOk": "Thank you. We are confirming your payment; in a few seconds you will see your sessions.",
+        "pagoCancelado": "The payment was cancelled and nothing was charged.",
+        "errores": {
+          "sinPermiso": "You don't have permission for this action.",
+          "invalido": "Check the data and try again.",
+          "noConfigurado": "Card payment is not available yet. Use bank transfer or write to us.",
+          "limite": "You have too many pending payments. Complete or cancel one.",
+          "noEncontrado": "We couldn't find that payment or it already changed. Reload the page.",
+          "archivo": "The file must be an image or a PDF of at most 5 MB.",
+          "otro": "We couldn't complete the action. Try again."
+        },
+        "transferenciaCreada": "Done. We created your transfer: below you will find the bank details and the place to upload your receipt."
       }
     }
   },

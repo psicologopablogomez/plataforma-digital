@@ -11,13 +11,13 @@ export const site = {
 
   // Precios por región. Cuando un valor no está definido, es un texto de relleno.
   prices: {
-    CO: { currency: "COP", first: 100000, member4: 360000, member8: 700000 },
-    AU: { currency: "AUD", first: 45, member4: 165, member8: 315 },
+    CO: { currency: "COP", first: 100000, member4: 380000, member8: 720000 },
+    AU: { currency: "AUD", first: 45, member4: 171, member8: 324 },
     OTROS: {
       currency: "USD",
       first: 25,
-      member4: "[[POR DEFINIR]]",
-      member8: "[[POR DEFINIR]]",
+      member4: 95,
+      member8: 180,
     },
   },
 
