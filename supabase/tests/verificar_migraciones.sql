@@ -109,4 +109,16 @@ select
   exists (
     select 1 from pg_publication_tables
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'mensajes_escucha'
-  ) as h3_chat_en_tiempo_real;
+  ) as h3_chat_en_tiempo_real,
+  -- 20261221: Mi espacio del paciente, etapa 5 (materiales y tests)
+  (
+    to_regclass('public.materiales_paciente') is not null
+    and to_regclass('public.respuestas_material') is not null
+  ) as i1_tablas_materiales,
+  (
+    not has_table_privilege('authenticated', 'public.respuestas_material', 'insert')
+    and not has_table_privilege('authenticated', 'public.materiales_paciente', 'update')
+    and has_function_privilege('authenticated', 'public.completar_material(uuid, jsonb)', 'execute')
+    and not has_function_privilege('anon', 'public.completar_material(uuid, jsonb)', 'execute')
+  ) as i2_respuestas_protegidas,
+  exists (select 1 from storage.buckets where id = 'materiales' and not public) as i3_pdf_privados;

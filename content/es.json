@@ -1030,6 +1030,7 @@
           "cita_cambiada": "Cambió una cita con {paciente}: ahora es {fecha}.",
           "cita_cancelada": "Se canceló la cita con {paciente} ({fecha}).",
           "escucha_solicitada": "{paciente} pidió una escucha breve.",
+          "material_completado": "{paciente} completó algo que le asignaste.",
           "otro": "Tienes un aviso nuevo."
         }
       },
@@ -1095,6 +1096,89 @@
         },
         "ultimoMinuto": "Queda menos de 1 minuto.",
         "notaLlamada": "Meet no se corta solo: deja esta pestaña abierta y escucharás un tono cuando falte 1 minuto y tres al terminar. Entonces cierren la llamada."
+      },
+      "materiales": {
+        "tituloSeccion": "Materiales y tests",
+        "nuevo": "Asignar nuevo",
+        "cancelar": "Cancelar",
+        "tipo": "Tipo",
+        "tipos": {
+          "material": "Material",
+          "actividad": "Actividad",
+          "cuestionario": "Cuestionario"
+        },
+        "estados": {
+          "pendiente": "Pendiente",
+          "completada": "Completado"
+        },
+        "titulo": "Título",
+        "indicaciones": "Indicaciones para el paciente",
+        "enlace": "Enlace (opcional, https)",
+        "pdf": "Archivo PDF (opcional, máximo 10 MB)",
+        "preguntas": "Preguntas",
+        "pregunta": "Pregunta {n}",
+        "tipoRespuesta": "Tipo de respuesta",
+        "respuestaTexto": "Texto libre",
+        "agregarPregunta": "Agregar pregunta",
+        "quitarPregunta": "Quitar",
+        "asignar": "Asignar",
+        "guardando": "Guardando…",
+        "faltaTitulo": "Escribe un título.",
+        "enlaceInvalido": "El enlace debe empezar por https://",
+        "pdfInvalido": "El archivo debe ser un PDF de máximo 10 MB.",
+        "faltanPreguntas": "Escribe al menos una pregunta.",
+        "error": "No pudimos completar la acción. Inténtalo de nuevo.",
+        "vacio": "Todavía no le has asignado nada.",
+        "ver": "Ver",
+        "cerrar": "Cerrar",
+        "abrirEnlace": "Abrir enlace",
+        "descargarPdf": "Descargar PDF",
+        "errorArchivo": "No pudimos descargar el archivo.",
+        "sinTexto": "Completado sin texto.",
+        "retirar": "Retirar",
+        "confirmarRetiro": "Sí, retirar",
+        "escalas": {
+          "intensidad": {
+            "nombre": "Escala de intensidad",
+            "opciones": [
+              "Nada",
+              "Poco",
+              "Moderadamente",
+              "Bastante",
+              "Muchísimo"
+            ]
+          },
+          "frecuencia": {
+            "nombre": "Escala de frecuencia",
+            "opciones": [
+              "Nunca",
+              "Casi nunca",
+              "A veces",
+              "Casi siempre",
+              "Siempre"
+            ]
+          },
+          "acuerdo": {
+            "nombre": "Escala de acuerdo",
+            "opciones": [
+              "Totalmente en desacuerdo",
+              "En desacuerdo",
+              "Ni de acuerdo ni en desacuerdo",
+              "De acuerdo",
+              "Totalmente de acuerdo"
+            ]
+          },
+          "satisfaccion": {
+            "nombre": "Escala de satisfacción",
+            "opciones": [
+              "Muy insatisfecho/a",
+              "Insatisfecho/a",
+              "Ni satisfecho/a ni insatisfecho/a",
+              "Satisfecho/a",
+              "Muy satisfecho/a"
+            ]
+          }
+        }
       }
     },
     "panelPaciente": {
@@ -1239,6 +1323,7 @@
           "pago_rechazado": "No pudimos verificar tu transferencia. Revisa Mis pagos.",
           "reembolso_pagado": "Tu reembolso fue procesado.",
           "token_confirmado": "Tu pago fue confirmado: ya tienes 1 token de escucha breve.",
+          "material_asignado": "Tu profesional te asignó un material o test.",
           "otro": "Tienes un aviso nuevo."
         }
       },
@@ -1412,6 +1497,80 @@
         },
         "ultimoMinuto": "Queda menos de 1 minuto.",
         "notaLlamada": "Meet no se corta solo: deja esta pestaña abierta y escucharás un tono cuando falte 1 minuto y tres al terminar. Entonces cierren la llamada."
+      },
+      "recursos": {
+        "cargando": "Cargando…",
+        "paraTi": "Para ti",
+        "vacio": "Tu profesional todavía no te ha asignado materiales ni tests.",
+        "tipos": {
+          "material": "Material",
+          "actividad": "Actividad",
+          "cuestionario": "Cuestionario"
+        },
+        "estados": {
+          "pendiente": "Pendiente",
+          "completada": "Completado"
+        },
+        "asignadoEl": "Asignado el {fecha}",
+        "completadoEl": "Completado el {fecha}",
+        "abrir": "Abrir",
+        "cerrar": "Cerrar",
+        "abrirEnlace": "Abrir enlace",
+        "descargarPdf": "Descargar PDF",
+        "errorArchivo": "No pudimos descargar el archivo.",
+        "tuRespuesta": "Tu respuesta (opcional)",
+        "quienLoVe": "Solo tú y el profesional que te lo asignó pueden ver tus respuestas. No es un canal de emergencias.",
+        "marcarRevisado": "Marcar como revisado",
+        "enviar": "Enviar respuestas",
+        "faltan": "Responde todas las preguntas antes de enviar.",
+        "sinTexto": "Completado sin texto.",
+        "error": "No pudimos completar la acción. Recarga la página e inténtalo de nuevo.",
+        "biblioteca": "Biblioteca pública",
+        "bibliotecaIntro": "Guías y el test de orientación, disponibles para todos.",
+        "hacerTest": "Hacer test de orientación",
+        "verBiblioteca": "Ver guías y tests",
+        "escalas": {
+          "intensidad": {
+            "nombre": "Escala de intensidad",
+            "opciones": [
+              "Nada",
+              "Poco",
+              "Moderadamente",
+              "Bastante",
+              "Muchísimo"
+            ]
+          },
+          "frecuencia": {
+            "nombre": "Escala de frecuencia",
+            "opciones": [
+              "Nunca",
+              "Casi nunca",
+              "A veces",
+              "Casi siempre",
+              "Siempre"
+            ]
+          },
+          "acuerdo": {
+            "nombre": "Escala de acuerdo",
+            "opciones": [
+              "Totalmente en desacuerdo",
+              "En desacuerdo",
+              "Ni de acuerdo ni en desacuerdo",
+              "De acuerdo",
+              "Totalmente de acuerdo"
+            ]
+          },
+          "satisfaccion": {
+            "nombre": "Escala de satisfacción",
+            "opciones": [
+              "Muy insatisfecho/a",
+              "Insatisfecho/a",
+              "Ni satisfecho/a ni insatisfecho/a",
+              "Satisfecho/a",
+              "Muy satisfecho/a"
+            ]
+          }
+        }
       }
     }
   },

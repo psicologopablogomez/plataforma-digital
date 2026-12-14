@@ -1030,6 +1030,7 @@
           "cita_cambiada": "An appointment with {paciente} changed: now {fecha}.",
           "cita_cancelada": "The appointment with {paciente} was cancelled ({fecha}).",
           "escucha_solicitada": "{paciente} asked for a brief listening session.",
+          "material_completado": "{paciente} completed something you assigned.",
           "otro": "You have a new notification."
         }
       },
@@ -1095,6 +1096,89 @@
         },
         "ultimoMinuto": "Less than 1 minute left.",
         "notaLlamada": "Meet does not hang up by itself: keep this tab open and you will hear one tone when 1 minute is left and three when time is up. Then end the call."
+      },
+      "materiales": {
+        "tituloSeccion": "Materials and tests",
+        "nuevo": "Assign new",
+        "cancelar": "Cancel",
+        "tipo": "Type",
+        "tipos": {
+          "material": "Material",
+          "actividad": "Activity",
+          "cuestionario": "Questionnaire"
+        },
+        "estados": {
+          "pendiente": "Pending",
+          "completada": "Completed"
+        },
+        "titulo": "Title",
+        "indicaciones": "Instructions for the patient",
+        "enlace": "Link (optional, https)",
+        "pdf": "PDF file (optional, 10 MB max)",
+        "preguntas": "Questions",
+        "pregunta": "Question {n}",
+        "tipoRespuesta": "Answer type",
+        "respuestaTexto": "Free text",
+        "agregarPregunta": "Add question",
+        "quitarPregunta": "Remove",
+        "asignar": "Assign",
+        "guardando": "Saving…",
+        "faltaTitulo": "Write a title.",
+        "enlaceInvalido": "The link must start with https://",
+        "pdfInvalido": "The file must be a PDF of 10 MB or less.",
+        "faltanPreguntas": "Write at least one question.",
+        "error": "We couldn't complete the action. Try again.",
+        "vacio": "You haven't assigned anything yet.",
+        "ver": "View",
+        "cerrar": "Close",
+        "abrirEnlace": "Open link",
+        "descargarPdf": "Download PDF",
+        "errorArchivo": "We couldn't download the file.",
+        "sinTexto": "Completed without text.",
+        "retirar": "Withdraw",
+        "confirmarRetiro": "Yes, withdraw",
+        "escalas": {
+          "intensidad": {
+            "nombre": "Intensity scale",
+            "opciones": [
+              "Not at all",
+              "A little",
+              "Moderately",
+              "Quite a lot",
+              "Very much"
+            ]
+          },
+          "frecuencia": {
+            "nombre": "Frequency scale",
+            "opciones": [
+              "Never",
+              "Rarely",
+              "Sometimes",
+              "Often",
+              "Always"
+            ]
+          },
+          "acuerdo": {
+            "nombre": "Agreement scale",
+            "opciones": [
+              "Strongly disagree",
+              "Disagree",
+              "Neither agree nor disagree",
+              "Agree",
+              "Strongly agree"
+            ]
+          },
+          "satisfaccion": {
+            "nombre": "Satisfaction scale",
+            "opciones": [
+              "Very dissatisfied",
+              "Dissatisfied",
+              "Neither satisfied nor dissatisfied",
+              "Satisfied",
+              "Very satisfied"
+            ]
+          }
+        }
       }
     },
     "panelPaciente": {
@@ -1239,6 +1323,7 @@
           "pago_rechazado": "We could not verify your transfer. Check My payments.",
           "reembolso_pagado": "Your refund was processed.",
           "token_confirmado": "Your payment was confirmed: you now have 1 brief listening token.",
+          "material_asignado": "Your professional assigned you a material or test.",
           "otro": "You have a new notification."
         }
       },
@@ -1412,6 +1497,80 @@
         },
         "ultimoMinuto": "Less than 1 minute left.",
         "notaLlamada": "Meet does not hang up by itself: keep this tab open and you will hear one tone when 1 minute is left and three when time is up. Then end the call."
+      },
+      "recursos": {
+        "cargando": "Loading…",
+        "paraTi": "For you",
+        "vacio": "Your professional hasn't assigned you any materials or tests yet.",
+        "tipos": {
+          "material": "Material",
+          "actividad": "Activity",
+          "cuestionario": "Questionnaire"
+        },
+        "estados": {
+          "pendiente": "Pending",
+          "completada": "Completed"
+        },
+        "asignadoEl": "Assigned on {fecha}",
+        "completadoEl": "Completed on {fecha}",
+        "abrir": "Open",
+        "cerrar": "Close",
+        "abrirEnlace": "Open link",
+        "descargarPdf": "Download PDF",
+        "errorArchivo": "We couldn't download the file.",
+        "tuRespuesta": "Your answer (optional)",
+        "quienLoVe": "Only you and the professional who assigned it can see your answers. This is not an emergency channel.",
+        "marcarRevisado": "Mark as reviewed",
+        "enviar": "Send answers",
+        "faltan": "Answer every question before sending.",
+        "sinTexto": "Completed without text.",
+        "error": "We couldn't complete the action. Reload the page and try again.",
+        "biblioteca": "Public library",
+        "bibliotecaIntro": "Guides and the orientation test, available to everyone.",
+        "hacerTest": "Take the orientation test",
+        "verBiblioteca": "See guides and tests",
+        "escalas": {
+          "intensidad": {
+            "nombre": "Intensity scale",
+            "opciones": [
+              "Not at all",
+              "A little",
+              "Moderately",
+              "Quite a lot",
+              "Very much"
+            ]
+          },
+          "frecuencia": {
+            "nombre": "Frequency scale",
+            "opciones": [
+              "Never",
+              "Rarely",
+              "Sometimes",
+              "Often",
+              "Always"
+            ]
+          },
+          "acuerdo": {
+            "nombre": "Agreement scale",
+            "opciones": [
+              "Strongly disagree",
+              "Disagree",
+              "Neither agree nor disagree",
+              "Agree",
+              "Strongly agree"
+            ]
+          },
+          "satisfaccion": {
+            "nombre": "Satisfaction scale",
+            "opciones": [
+              "Very dissatisfied",
+              "Dissatisfied",
+              "Neither satisfied nor dissatisfied",
+              "Satisfied",
+              "Very satisfied"
+            ]
+          }
+        }
       }
     }
   },

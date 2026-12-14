@@ -8,7 +8,7 @@ import type { ContextoPaciente, PerfilPaciente } from "@/lib/paciente/tipos";
 import { useAvisos } from "@/lib/profesional/usar-avisos";
 import { zonaDelNavegador, zonaValida } from "@/lib/profesional/zona";
 import { BotonCampana, PanelAvisos } from "@/components/profesional/Avisos";
-import Proximamente from "./Proximamente";
+import SeccionRecursos from "./SeccionRecursos";
 import SeccionCitas from "./SeccionCitas";
 import SeccionPagos from "./SeccionPagos";
 import SeccionEscucha from "./SeccionEscucha";
@@ -146,7 +146,7 @@ function PanelInterno({
       {seccion === "citas" && <SeccionCitas ctx={ctx} />}
       {seccion === "pagos" && <SeccionPagos ctx={ctx} retorno={retornoPago} />}
       {seccion === "escucha" && <SeccionEscucha ctx={ctx} alIr={setSeccion} />}
-      {seccion === "recursos" && <Proximamente ctx={ctx} titulo={tp.secciones.recursos} />}
+      {seccion === "recursos" && <SeccionRecursos ctx={ctx} />}
       {seccion === "perfil" && <SeccionPerfilPaciente ctx={ctx} perfil={perfil} alGuardar={setPerfil} />}
     </div>
   );

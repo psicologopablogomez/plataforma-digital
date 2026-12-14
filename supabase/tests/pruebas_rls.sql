@@ -557,6 +557,99 @@ begin
     reset role;
   end;
 
+  -- ===== Materiales, actividades y cuestionarios (migración 20261221) =====
+  declare
+    m1 uuid := '00000000-0000-0000-0000-000000000c01'; -- cuestionario de p1 para x
+    m2 uuid := '00000000-0000-0000-0000-000000000c02'; -- material de p2 para y
+    hecho boolean;
+    u  uuid := '00000000-0000-0000-0000-0000000000d4'; -- paciente que no está asignado a P1
+  begin
+    insert into auth.users (id, email) values (u, 'u@prueba.test');
+    insert into public.materiales_paciente (id, profesional_id, paciente_id, tipo, titulo, archivo, preguntas) values
+      (m2, p2, y, 'material', 'De P2', p2::text || '/b.pdf', '[]');
+
+    -- Profesional P1 asigna a su paciente y no a pacientes ajenos
+    perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    ok := true;
+    begin
+      insert into public.materiales_paciente (profesional_id, paciente_id, tipo, titulo, preguntas)
+      values (p1, x, 'cuestionario', 'Ánimo', '[{"texto":"¿Cómo dormiste?","tipo":"escala"},{"texto":"Cuenta algo","tipo":"texto"}]');
+    exception when others then ok := false; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional asigna un cuestionario a su paciente\n';
+    ok := false;
+    begin insert into public.materiales_paciente (profesional_id, paciente_id, tipo, titulo) values (p1, u, 'material', 'intruso'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO asigna a pacientes que no son suyos\n';
+    ok := false;
+    begin insert into public.materiales_paciente (profesional_id, paciente_id, tipo, titulo) values (p2, x, 'material', 'suplantado'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO asigna en nombre de otro\n';
+    ok := false;
+    begin insert into public.materiales_paciente (profesional_id, paciente_id, tipo, titulo, archivo) values (p1, x, 'material', 'ajeno', p2::text || '/b.pdf'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'no se puede adjuntar el PDF de otro profesional\n';
+    ok := false;
+    begin insert into public.materiales_paciente (profesional_id, paciente_id, tipo, titulo, enlace) values (p1, x, 'material', 'malo', 'javascript:alert(1)'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un enlace que no es https es rechazado\n';
+    select count(*) into n from public.materiales_paciente where id = m2;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve materiales de otro profesional\n';
+    reset role;
+    select id into m1 from public.materiales_paciente where profesional_id = p1 and paciente_id = x limit 1;
+
+    -- Paciente X
+    perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.materiales_paciente;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo sus materiales (' || n || E')\n';
+    ok := false;
+    begin insert into public.materiales_paciente (profesional_id, paciente_id, tipo, titulo) values (x, x, 'material', 'propio'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede asignar materiales\n';
+    ok := false;
+    begin update public.materiales_paciente set estado = 'completada' where id = m1; exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO cambia el estado por su cuenta\n';
+    ok := false;
+    begin insert into public.respuestas_material (material_id, respuestas) values (m1, '[]'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO escribe respuestas directamente\n';
+    hecho := public.completar_material(m2, '[]');
+    r := r || case when not hecho then 'OK    ' else 'FALLA ' end || E'el paciente NO completa materiales ajenos\n';
+    hecho := public.completar_material(m1, '[3]');
+    r := r || case when not hecho then 'OK    ' else 'FALLA ' end || E'un cuestionario incompleto es rechazado\n';
+    hecho := public.completar_material(m1, '[9, "algo"]');
+    r := r || case when not hecho then 'OK    ' else 'FALLA ' end || E'un valor fuera de la escala es rechazado\n';
+    hecho := public.completar_material(m1, '[3, "dormí bien"]');
+    r := r || case when hecho then 'OK    ' else 'FALLA ' end || E'el paciente completa su cuestionario\n';
+    hecho := public.completar_material(m1, '[1, "otra vez"]');
+    r := r || case when not hecho then 'OK    ' else 'FALLA ' end || E'no se puede responder dos veces\n';
+    select count(*) into n from public.respuestas_material;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente ve sus propias respuestas\n';
+    reset role;
+
+    -- Profesional P1 ve las respuestas y ya no puede retirar lo completado
+    perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.respuestas_material where material_id = m1;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional ve las respuestas de su paciente\n';
+    delete from public.materiales_paciente where id = m1;
+    get diagnostics n = row_count;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'no se puede retirar lo que ya se completó\n';
+    reset role;
+
+    -- Nadie más ve las respuestas: otro profesional, otro paciente y el superadministrador
+    perform set_config('request.jwt.claims', json_build_object('sub', p2::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.respuestas_material where material_id = m1;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro profesional NO ve las respuestas\n';
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', y::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.respuestas_material where material_id = m1;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro paciente NO ve las respuestas\n';
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.materiales_paciente;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el superadministrador NO lee materiales ni cuestionarios\n';
+    reset role;
+  end;
+
   -- ===== Informe =====
   fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;
   -- El error deshace todo lo creado arriba; el informe va en el mensaje.
