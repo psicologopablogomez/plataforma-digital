@@ -304,6 +304,148 @@ begin
   r := r || case when ok then 'OK    ' else 'FALLA ' end || E'quien no es paciente NO puede aceptar consentimientos\n';
   reset role;
 
+  -- ===== Saldo, reservas, pagos y comprobantes (migraciones 20261218 y 20261219) =====
+  declare
+    l1 uuid := '00000000-0000-0000-0000-000000000f01'; -- lote de x
+    l2 uuid := '00000000-0000-0000-0000-000000000f02'; -- lote de y
+    l3 uuid := '00000000-0000-0000-0000-000000000f03'; -- lote de x, usado por la cita c3
+    g1 uuid := '00000000-0000-0000-0000-000000000a01'; -- pago de x
+    g2 uuid := '00000000-0000-0000-0000-000000000a02'; -- pago de y
+    g3 uuid := '00000000-0000-0000-0000-000000000a03'; -- pago de w (se acredita)
+    c3 uuid := '00000000-0000-0000-0000-0000000000e3'; -- cita de x pagada con el lote l3
+    w  uuid := '00000000-0000-0000-0000-0000000000d2'; -- paciente propio de este bloque
+    lote_usado uuid;
+  begin
+    insert into auth.users (id, email) values (w, 'w@prueba.test');
+    -- Datos de prueba (como administrador de la base de datos)
+    insert into public.lotes_sesiones (id, paciente_id, total, usadas, vence_en, origen) values
+      (l1, x, 2, 0, now() + interval '6 months', 'pago_individual'),
+      (l2, y, 1, 0, now() + interval '6 months', 'pago_individual'),
+      (l3, x, 1, 1, now() + interval '6 months', 'plan');
+    insert into public.pagos (id, paciente_id, producto, sesiones, moneda, monto_original, descuento_pct, monto_total, metodo) values
+      (g1, x, 'sesion', 1, 'COP', 100000, 0, 100000, 'transferencia'),
+      (g2, y, 'sesion', 1, 'COP', 100000, 0, 100000, 'transferencia'),
+      (g3, w, 'sesion', 1, 'COP', 100000, 0, 100000, 'transferencia');
+    insert into public.citas (id, profesional_id, paciente_id, inicio, fin, lote_id)
+      values (c3, p1, x, now() + interval '3 days', now() + interval '3 days 50 minutes', l3);
+    insert into public.profesionales_cal (profesional_id, event_type_id) values (p1, 123);
+    insert into storage.objects (bucket_id, name) values
+      ('comprobantes', x::text || '/x.pdf'), ('comprobantes', y::text || '/y.pdf');
+
+    -- La acreditación es segura de repetir y los lotes caducados no se usan (como servidor)
+    perform public.acreditar_pago(g3, null);
+    perform public.acreditar_pago(g3, null);
+    select count(*) into n from public.lotes_sesiones where referencia = g3::text;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'acreditar_pago dos veces crea un solo lote (' || n || E')\n';
+    select count(*) into n from public.pagos where id = g3 and estado = 'pagado' and lote_id is not null;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'acreditar_pago deja el pago como pagado y enlazado al lote\n';
+    select count(*) into n from public.avisos where usuario_id = w and tipo = 'pago_confirmado';
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'acreditar_pago avisa al paciente una sola vez (' || n || E')\n';
+    insert into public.lotes_sesiones (paciente_id, total, vence_en, origen) values (w, 1, now() - interval '1 day', 'cortesia');
+    lote_usado := public.consumir_sesion(w);
+    r := r || case when lote_usado is not null then 'OK    ' else 'FALLA ' end || E'consumir_sesion toma una sesión del lote vigente\n';
+    r := r || case when public.consumir_sesion(w) is null then 'OK    ' else 'FALLA ' end || E'consumir_sesion NO usa lotes caducados ni agotados\n';
+    perform public.devolver_sesion(lote_usado, w);
+    select count(*) into n from public.lotes_sesiones where id = lote_usado and usadas = 0;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'devolver_sesion devuelve la sesión al lote\n';
+
+    -- Paciente X: solo lo suyo y sin poder tocar saldo, pagos ni reservas
+    perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.lotes_sesiones;
+    r := r || case when n = 2 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo sus lotes de sesiones (' || n || E')\n';
+    select count(*) into n from public.pagos;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo sus pagos (' || n || E')\n';
+    ok := false;
+    begin insert into public.lotes_sesiones (paciente_id, total, origen) values (x, 5, 'cortesia'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede regalarse sesiones\n';
+    ok := false;
+    begin update public.lotes_sesiones set usadas = 0, total = 99 where id = l1; exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede cambiar sus lotes\n';
+    ok := false;
+    begin insert into public.pagos (paciente_id, producto, sesiones, moneda, monto_original, monto_total, metodo, estado)
+      values (x, 'plan8', 8, 'COP', 800000, 1, 'stripe', 'pagado'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede crear pagos\n';
+    ok := false;
+    begin update public.pagos set estado = 'pagado' where id = g1; exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede marcar su pago como pagado\n';
+    ok := false;
+    begin perform public.acreditar_pago(g1, null); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede ejecutar acreditar_pago\n';
+    ok := false;
+    begin perform public.consumir_sesion(x); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede ejecutar consumir_sesion\n';
+    ok := false;
+    begin perform public.devolver_sesion(l1, x); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede ejecutar devolver_sesion\n';
+    ok := false;
+    begin update public.citas set reprogramaciones = 0 where id = c1; exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede cambiar el contador de reprogramaciones\n';
+    ok := false;
+    begin update public.citas set lote_id = l1, cal_uid = 'x' where id = c1; exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede cambiar el lote ni la reserva de una cita\n';
+    select count(*) into n from public.profesionales_cal;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el paciente NO ve los tipos de cita de Cal.com\n';
+    select count(*) into n from public.datos_bancarios;
+    r := r || case when n = 2 then 'OK    ' else 'FALLA ' end || 'el paciente ve los datos bancarios (' || n || E')\n';
+    update public.datos_bancarios set texto = 'cuenta falsa' where pais = 'CO';
+    get diagnostics n = row_count;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el paciente NO puede cambiar los datos bancarios\n';
+    select count(*) into n from storage.objects where bucket_id = 'comprobantes';
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo sus comprobantes (' || n || E')\n';
+    ok := false;
+    begin insert into storage.objects (bucket_id, name) values ('comprobantes', y::text || '/falso.pdf'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede subir comprobantes a la carpeta de otro\n';
+    ok := true;
+    begin insert into storage.objects (bucket_id, name) values ('comprobantes', x::text || '/nuevo.pdf'); exception when others then ok := false; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente SÍ puede subir comprobantes a su propia carpeta\n';
+
+    -- Paciente Y: no ve nada de X
+    perform set_config('request.jwt.claims', json_build_object('sub', y::text, 'role', 'authenticated')::text, true);
+    select count(*) into n from public.lotes_sesiones where paciente_id = x;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro paciente NO ve los lotes ajenos\n';
+    select count(*) into n from public.pagos where paciente_id = x;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro paciente NO ve los pagos ajenos\n';
+    select count(*) into n from storage.objects where bucket_id = 'comprobantes' and name like x::text || '/%';
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro paciente NO ve los comprobantes ajenos\n';
+    reset role;
+
+    -- Profesional P1: no ve saldos, pagos, comprobantes, datos bancarios ni tipos de cita
+    perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.lotes_sesiones;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve lotes de sesiones\n';
+    select count(*) into n from public.pagos;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve pagos\n';
+    select count(*) into n from storage.objects where bucket_id = 'comprobantes';
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve comprobantes\n';
+    select count(*) into n from public.datos_bancarios;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve los datos bancarios\n';
+    select count(*) into n from public.profesionales_cal;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve los tipos de cita de Cal.com\n';
+    -- Si el profesional cancela una cita pagada con saldo, la sesión vuelve al paciente
+    update public.citas set estado = 'cancelada' where id = c3;
+    reset role;
+    select count(*) into n from public.lotes_sesiones where id = l3 and usadas = 0;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'si el profesional cancela una cita pagada, la sesión vuelve al paciente\n';
+    select count(*) into n from public.citas where id = c3 and cancelacion_tipo = 'saldo' and cancelada_en is not null;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'la cancelación del profesional queda registrada como saldo\n';
+
+    -- Superadministrador A: ve todo y edita los datos bancarios y los tipos de cita
+    perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.pagos where id in (g1, g2, g3);
+    r := r || case when n = 3 then 'OK    ' else 'FALLA ' end || 'el superadministrador ve todos los pagos (' || n || E')\n';
+    select count(*) into n from storage.objects where bucket_id = 'comprobantes';
+    r := r || case when n >= 3 then 'OK    ' else 'FALLA ' end || 'el superadministrador ve todos los comprobantes (' || n || E')\n';
+    select count(*) into n from public.profesionales_cal where profesional_id = p1;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el superadministrador ve los tipos de cita de Cal.com\n';
+    update public.datos_bancarios set texto = 'prueba' where pais = 'CO';
+    get diagnostics n = row_count;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el superadministrador SÍ puede cambiar los datos bancarios\n';
+    reset role;
+  end;
+
   -- ===== Informe =====
   fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;
   -- El error deshace todo lo creado arriba; el informe va en el mensaje.
