@@ -11,6 +11,7 @@ import { BotonCampana, PanelAvisos } from "@/components/profesional/Avisos";
 import Proximamente from "./Proximamente";
 import SeccionCitas from "./SeccionCitas";
 import SeccionPagos from "./SeccionPagos";
+import SeccionEscucha from "./SeccionEscucha";
 import SeccionInicio from "./SeccionInicio";
 import SeccionPerfilPaciente from "./SeccionPerfilPaciente";
 
@@ -144,7 +145,7 @@ function PanelInterno({
       )}
       {seccion === "citas" && <SeccionCitas ctx={ctx} />}
       {seccion === "pagos" && <SeccionPagos ctx={ctx} retorno={retornoPago} />}
-      {seccion === "escucha" && <Proximamente ctx={ctx} titulo={tp.secciones.escucha} />}
+      {seccion === "escucha" && <SeccionEscucha ctx={ctx} alIr={setSeccion} />}
       {seccion === "recursos" && <Proximamente ctx={ctx} titulo={tp.secciones.recursos} />}
       {seccion === "perfil" && <SeccionPerfilPaciente ctx={ctx} perfil={perfil} alGuardar={setPerfil} />}
     </div>

@@ -22,7 +22,7 @@ export const site = {
   },
 
   // Espacios de escucha breve para miembros
-  tokens: { perWeek: 2, minutes: 10, extraPrice: "[[POR DEFINIR]]" },
+  tokens: { perWeek: 1, minutes: 10, extraPrice: "[[POR DEFINIR]]" },
 
   // Enlaces de la Fase 1: agenda (Cal.com), pagos (Stripe) y redes
   links: {

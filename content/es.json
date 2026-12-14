@@ -304,7 +304,7 @@
     },
     "escucha": {
       "titulo": "Cuando necesitas hablar antes de tu próxima sesión",
-      "texto": "Si tienes una membresía activa, cuentas con 2 espacios de 10 minutos por semana, sin costo adicional, para comentar algo puntual o simplemente ser escuchado. No reemplazan tu sesión: son un apoyo entre sesiones. Los agendas desde Mi espacio. Si necesitas más, puedes adquirir espacios adicionales [[POR DEFINIR: precio]]."
+      "texto": "Todos los pacientes cuentan con 1 token gratuito por semana, que se renueva cada lunes y no se acumula, para una escucha breve de 10 minutos por chat o llamada: comentar algo puntual o simplemente ser escuchado. No reemplaza tu sesión: es un apoyo entre sesiones. Lo usas desde Mi espacio. Si necesitas más, puedes comprar tokens adicionales por COP 10.000 cada uno (hasta 3 por semana). No es un servicio de emergencias."
     },
     "talleres": {
       "titulo": "Talleres y eventos",
@@ -484,7 +484,7 @@
       },
       {
         "p": "¿Cómo funciona la membresía?",
-        "r": "Después de tu primera cita eliges 4 u 8 sesiones al mes. Incluye 2 espacios de escucha breve por semana."
+        "r": "Después de tu primera cita eliges 4 u 8 sesiones al mes. Todos los pacientes tienen además 1 escucha breve gratuita por semana."
       },
       {
         "p": "Mi pareja no quiere ir. ¿Puedo empezar yo?",
@@ -584,7 +584,7 @@
       "texto": "Son 10 minutos, sin costo adicional. No reemplazan tu sesión: son un apoyo entre sesiones.",
       "quedan": "Te quedan {n} de {total} espacios esta semana",
       "agendar": "Agendar espacio de escucha",
-      "sinEspacios": "Ya usaste tus 2 espacios de esta semana.",
+      "sinEspacios": "Ya usaste tu espacio de esta semana.",
       "adicional": "Puedes adquirir un espacio adicional",
       "demo": "Demostración: al tocar el botón, se descuenta un espacio.",
       "reiniciar": "Reiniciar demostración"
@@ -829,7 +829,8 @@
         "pacientes": "Mis pacientes",
         "asistencia": "Asistencia",
         "perfil": "Mi perfil",
-        "clave": "Cambiar contraseña"
+        "clave": "Cambiar contraseña",
+        "escucha": "Escucha breve"
       },
       "estados": {
         "programada": "Programada",
@@ -1028,6 +1029,7 @@
           "cita_creada": "Se creó una cita con {paciente}: {fecha}.",
           "cita_cambiada": "Cambió una cita con {paciente}: ahora es {fecha}.",
           "cita_cancelada": "Se canceló la cita con {paciente} ({fecha}).",
+          "escucha_solicitada": "{paciente} pidió una escucha breve.",
           "otro": "Tienes un aviso nuevo."
         }
       },
@@ -1047,6 +1049,52 @@
           "actual": "La contraseña actual no es correcta.",
           "otro": "No pudimos cambiarla. Inténtalo de nuevo."
         }
+      },
+      "escucha": {
+        "titulo": "Escucha breve",
+        "intro": "Los pacientes que lo pidan podrán solicitarte una escucha de 10 minutos mientras estés disponible.",
+        "disponible": "Estás disponible hasta las {hora}.",
+        "noDisponible": "No estás disponible ahora.",
+        "activar": "Estoy disponible por {horas} horas",
+        "desactivar": "Ya no estoy disponible",
+        "avisoMeet": "Para atender llamadas, agrega tu enlace de Meet en Mi perfil.",
+        "solicitudes": "Solicitudes",
+        "sinSolicitudes": "No hay solicitudes pendientes.",
+        "pidio": "{paciente} pidió una escucha por {modalidad}.",
+        "aceptar": "Aceptar",
+        "rechazar": "Rechazar",
+        "enCurso": "En curso con {paciente}",
+        "tiempoRestante": "Tiempo restante: {tiempo}",
+        "entrarLlamada": "Entrar a la llamada (Meet)",
+        "terminar": "Terminar ahora",
+        "historial": "Historial",
+        "sinHistorial": "Todavía no has atendido escuchas breves.",
+        "tu": "Tú",
+        "chatVacio": "Aún no hay mensajes.",
+        "escribe": "Escribe un mensaje",
+        "enviar": "Enviar",
+        "chatCerrado": "La sesión terminó: ya no se pueden enviar mensajes.",
+        "errores": {
+          "sinTokens": "El paciente ya no tiene token disponible; la solicitud se canceló y no se le cobró nada.",
+          "sinMeet": "Agrega tu enlace de Meet en Mi perfil para atender llamadas.",
+          "noEncontrada": "La solicitud ya cambió o venció.",
+          "sinPermiso": "No tienes permiso para esta acción.",
+          "otro": "No pudimos completar la acción. Inténtalo de nuevo."
+        },
+        "estados": {
+          "solicitada": "Solicitada",
+          "en_curso": "En curso",
+          "finalizada": "Finalizada",
+          "rechazada": "Rechazada",
+          "cancelada": "Cancelada",
+          "expirada": "Vencida"
+        },
+        "modalidades": {
+          "chat": "chat",
+          "llamada": "llamada"
+        },
+        "ultimoMinuto": "Queda menos de 1 minuto.",
+        "notaLlamada": "Meet no se corta solo: deja esta pestaña abierta y escucharás un tono cuando falte 1 minuto y tres al terminar. Entonces cierren la llamada."
       }
     },
     "panelPaciente": {
@@ -1190,6 +1238,7 @@
           "pago_confirmado": "Tu pago fue confirmado: ya tienes {sesiones} sesión(es) disponible(s).",
           "pago_rechazado": "No pudimos verificar tu transferencia. Revisa Mis pagos.",
           "reembolso_pagado": "Tu reembolso fue procesado.",
+          "token_confirmado": "Tu pago fue confirmado: ya tienes 1 token de escucha breve.",
           "otro": "Tienes un aviso nuevo."
         }
       },
@@ -1234,6 +1283,10 @@
           "plan8": {
             "nombre": "Plan de 8 sesiones",
             "detalle": "8 sesiones de 50 minutos"
+          },
+          "token": {
+            "nombre": "Token de escucha breve",
+            "detalle": "1 escucha de 10 minutos (chat o llamada)"
           }
         },
         "precioNormal": "Precio normal",
@@ -1290,9 +1343,75 @@
           "limite": "Tienes demasiados pagos pendientes. Completa o cancela alguno.",
           "noEncontrado": "No encontramos ese pago o ya cambió. Recarga la página.",
           "archivo": "El archivo debe ser una imagen o un PDF de máximo 5 MB.",
-          "otro": "No pudimos completar la acción. Inténtalo de nuevo."
+          "otro": "No pudimos completar la acción. Inténtalo de nuevo.",
+          "limiteTokens": "Ya compraste el máximo de {max} tokens esta semana. Se renueva el lunes."
         },
-        "transferenciaCreada": "Listo. Te creamos la transferencia: abajo están los datos bancarios y el espacio para subir tu comprobante."
+        "transferenciaCreada": "Listo. Te creamos la transferencia: abajo están los datos bancarios y el espacio para subir tu comprobante.",
+        "tokenTitulo": "Tokens de escucha breve",
+        "tokenIntro": "Además de tu token gratuito de cada semana, puedes comprar tokens extra, de uno en uno: hasta {max} por semana. Cada token te da una escucha de 10 minutos.",
+        "tokenSemana": "Esta semana: {n} de {max} comprados.",
+        "comprarToken": "Comprar 1 token"
+      },
+      "escucha": {
+        "titulo": "Escucha breve",
+        "intro": "Diez minutos para contar algo puntual o simplemente ser escuchado, por chat o por llamada. No reemplaza tu sesión.",
+        "emergencia": "La escucha breve no es un servicio de emergencias. Si estás en peligro o en crisis, llama ahora a la línea de emergencias de tu país.",
+        "tokensTitulo": "Tus tokens",
+        "gratisDisponible": "Token gratuito de esta semana: disponible",
+        "gratisUsado": "Token gratuito de esta semana: ya lo usaste",
+        "renueva": "Se renueva el lunes {fecha} (hora de tu zona).",
+        "comprados": "Tokens comprados disponibles: {n}",
+        "comprar": "Comprar tokens",
+        "usar": "Utilizar escucha breve",
+        "pedirTitulo": "Pide tu escucha",
+        "profesional": "Profesional",
+        "modalidad": "¿Cómo prefieres?",
+        "chat": "Chat en la plataforma",
+        "llamada": "Llamada por Meet",
+        "noDisponible": "Tu profesional no está disponible en este momento. Vuelve a intentarlo más tarde.",
+        "sinTokens": "No tienes tokens disponibles ahora. Tu token gratuito se renueva el lunes, o puedes comprar uno.",
+        "esperando": "Esperando que {profesional} responda…",
+        "esperandoAyuda": "Si no responde en {min} minutos, la solicitud se cancela y no se usa tu token.",
+        "cancelarSolicitud": "Cancelar solicitud",
+        "enCurso": "Tu escucha está en curso",
+        "tiempoRestante": "Tiempo restante: {tiempo}",
+        "entrarLlamada": "Entrar a la llamada (Meet)",
+        "terminar": "Terminar ahora",
+        "terminada": "Tu escucha terminó. Gracias por usar este espacio.",
+        "rechazada": "Tu profesional no pudo atenderte ahora. No se usó tu token.",
+        "cancelada": "La solicitud se canceló y no se usó tu token.",
+        "expirada": "La solicitud venció sin respuesta y no se usó tu token.",
+        "nueva": "Pedir otra escucha",
+        "sinProfesional": "Todavía no tienes un profesional asignado.",
+        "consentimiento": "Antes de usar la escucha breve necesitas aceptar el consentimiento informado en Mi perfil.",
+        "sinMeet": "Tu profesional todavía no tiene un enlace de Meet para llamadas. Elige el chat.",
+        "yaHayUna": "Ya tienes una escucha abierta.",
+        "noEncontrada": "No encontramos la solicitud o ya cambió. Recarga la página.",
+        "sinPermiso": "No tienes permiso para esta acción.",
+        "otro": "No pudimos completar la acción. Inténtalo de nuevo.",
+        "cargando": "Cargando…",
+        "chatVacio": "Escribe tu primer mensaje.",
+        "escribe": "Escribe un mensaje",
+        "enviar": "Enviar",
+        "chatCerrado": "La sesión terminó: ya no se pueden enviar mensajes.",
+        "tu": "Tú",
+        "otra": "Profesional",
+        "historial": "Escuchas anteriores",
+        "historialVacio": "Todavía no has usado la escucha breve.",
+        "estados": {
+          "solicitada": "Solicitada",
+          "en_curso": "En curso",
+          "finalizada": "Finalizada",
+          "rechazada": "Rechazada",
+          "cancelada": "Cancelada",
+          "expirada": "Vencida"
+        },
+        "modalidades": {
+          "chat": "Chat",
+          "llamada": "Llamada"
+        },
+        "ultimoMinuto": "Queda menos de 1 minuto.",
+        "notaLlamada": "Meet no se corta solo: deja esta pestaña abierta y escucharás un tono cuando falte 1 minuto y tres al terminar. Entonces cierren la llamada."
       }
     }
   },
@@ -1934,7 +2053,7 @@
             "texto": [],
             "lista": [
               "La escucha gratuita para personas nuevas no tiene costo. Si no puedes asistir, cancélala para que otra persona use el cupo.",
-              "Los 2 espacios semanales de miembros se descuentan al agendar y no se acumulan para otra semana. Si cancelas con 24 horas, recuperas el espacio."
+              "El token gratuito semanal se descuenta cuando el profesional acepta tu escucha y no se acumula para otra semana. Si cancelas con 24 horas, recuperas el espacio."
             ],
             "cierre": []
           },

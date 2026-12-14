@@ -10,6 +10,7 @@ import {
   iniciarTransferencia,
   type ResultadoPago,
 } from "@/lib/acciones-pagos";
+import { MAX_TOKENS_COMPRADOS_POR_SEMANA, semanaColombia } from "@/lib/escucha/semana";
 import { cotizar, formatoMonto, monedaPorZona, MONEDAS, PRODUCTOS, type Moneda } from "@/lib/pagos/precios";
 import type { ContextoPaciente } from "@/lib/paciente/tipos";
 import { claveDia, formatoDia } from "@/lib/profesional/zona";
@@ -20,12 +21,13 @@ const TIPOS_ARCHIVO = ["image/jpeg", "image/png", "image/webp", "application/pdf
 
 type Pago = {
   id: string;
-  producto: "sesion" | "plan4" | "plan8";
+  producto: "sesion" | "plan4" | "plan8" | "token";
   sesiones: number;
   moneda: Moneda;
   monto_total: number;
   metodo: "stripe" | "transferencia";
   estado: "pendiente" | "verificando" | "pagado" | "rechazado" | "cancelado";
+
   referencia: string;
   nota: string | null;
   creado_en: string;
@@ -160,6 +162,10 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
     .sort()[0];
   const fecha = (iso: string) => formatoDia(claveDia(iso, tz), idioma, { day: "numeric", month: "long", year: "numeric" });
   const textoError = (r: ResultadoPago) => tp.errores[r.codigo as keyof typeof tp.errores] ?? tp.errores.otro;
+  const inicioSemana = semanaColombia().inicioIso;
+  const tokensEstaSemana = (pagos ?? []).filter(
+    (p) => p.producto === "token" && ["pendiente", "verificando", "pagado"].includes(p.estado) && p.creado_en >= inicioSemana,
+  ).length;
   const puedeTransferir = moneda !== "USD";
   const metodoActual = puedeTransferir ? metodo : "tarjeta";
   const pais = moneda === "COP" ? "CO" : "AU";
@@ -293,6 +299,23 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
           })}
         </div>
         <p className="text-sm text-texto/70">{tp.vigencia}</p>
+
+        <div className="flex flex-col gap-2 rounded-xl border border-azul/30 bg-fondo p-4">
+          <p className="font-bold text-oscuro">{tp.tokenTitulo}</p>
+          <p className="text-sm text-texto/80">{plantilla(tp.tokenIntro, { max: MAX_TOKENS_COMPRADOS_POR_SEMANA })}</p>
+          <p className="text-2xl font-bold text-oscuro">{formatoMonto(cotizar("token", moneda).total, moneda, idioma)}</p>
+          <p className="text-sm text-texto/80">{plantilla(tp.tokenSemana, { n: tokensEstaSemana, max: MAX_TOKENS_COMPRADOS_POR_SEMANA })}</p>
+          <div>
+            <button
+              type="button"
+              disabled={ocupado !== "" || tokensEstaSemana >= MAX_TOKENS_COMPRADOS_POR_SEMANA}
+              onClick={() => comprar("token")}
+              className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}
+            >
+              {ocupado === "token" ? tp.redirigiendo : tp.comprarToken}
+            </button>
+          </div>
+        </div>
       </section>
 
       {porCompletar.length > 0 && (

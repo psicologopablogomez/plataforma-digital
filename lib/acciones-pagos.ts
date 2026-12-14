@@ -2,6 +2,7 @@
 
 import { obtenerContexto, type Contexto } from "@/lib/auth";
 import { origenDelSitio } from "@/lib/invitaciones";
+import { MAX_TOKENS_COMPRADOS_POR_SEMANA, semanaColombia } from "@/lib/escucha/semana";
 import { cotizar, esMoneda, esProducto } from "@/lib/pagos/precios";
 import { crearCheckout, stripeConfigurado } from "@/lib/stripe";
 import { clienteAdmin } from "@/lib/supabase/admin";
@@ -10,7 +11,7 @@ import { clienteAdmin } from "@/lib/supabase/admin";
 // el producto y la moneda elegidos. Nada se acredita desde aquí: lo hace el webhook de Stripe
 // (tarjeta) o el superadministrador al verificar la transferencia.
 
-export type CodigoPago = "ok" | "sinPermiso" | "invalido" | "noConfigurado" | "limite" | "noEncontrado" | "otro";
+export type CodigoPago = "ok" | "sinPermiso" | "invalido" | "noConfigurado" | "limite" | "limiteTokens" | "noEncontrado" | "otro";
 export type ResultadoPago = { codigo: CodigoPago; url?: string; pagoId?: string; referencia?: string; detalle?: string };
 
 const MAX_PENDIENTES = 5;
@@ -29,8 +30,21 @@ async function demasiadosPendientes(paciente: string) {
   return (count ?? 0) >= MAX_PENDIENTES;
 }
 
+// Tokens de escucha breve: como máximo 3 por semana (cuentan los pendientes, en verificación y pagados).
+async function llegoAlLimiteDeTokens(paciente: string) {
+  const { count } = await clienteAdmin()
+    .from("pagos")
+    .select("id", { count: "exact", head: true })
+    .eq("paciente_id", paciente)
+    .eq("producto", "token")
+    .in("estado", ["pendiente", "verificando", "pagado"])
+    .gte("creado_en", semanaColombia().inicioIso);
+  return (count ?? 0) >= MAX_TOKENS_COMPRADOS_POR_SEMANA;
+}
+
 async function crearRegistro(ctx: Contexto, producto: string, moneda: string, metodo: "stripe" | "transferencia") {
   if (!esProducto(producto) || !esMoneda(moneda)) return null;
+  if (producto === "token" && (await llegoAlLimiteDeTokens(ctx.id))) return { limiteTokens: true as const };
   const c = cotizar(producto, moneda);
   const { data, error } = await clienteAdmin()
     .from("pagos")
@@ -58,6 +72,7 @@ export async function iniciarPagoTarjeta(producto: string, moneda: string, lang:
 
   const reg = await crearRegistro(ctx, producto, moneda, "stripe");
   if (!reg) return { codigo: "invalido" };
+  if ("limiteTokens" in reg) return { codigo: "limiteTokens" };
   if ("error" in reg) return { codigo: "otro", detalle: reg.error };
 
   const en = lang === "en";
@@ -66,6 +81,7 @@ export async function iniciarPagoTarjeta(producto: string, moneda: string, lang:
     sesion: en ? "Individual session (50 min)" : "Sesión individual (50 min)",
     plan4: en ? "Plan of 4 sessions" : "Plan de 4 sesiones",
     plan8: en ? "Plan of 8 sessions" : "Plan de 8 sesiones",
+    token: en ? "Brief listening token (10 min)" : "Token de escucha breve (10 min)",
   };
   const r = await crearCheckout({
     pagoId: reg.id,
@@ -92,6 +108,7 @@ export async function iniciarTransferencia(producto: string, moneda: string): Pr
   if (await demasiadosPendientes(ctx.id)) return { codigo: "limite" };
   const reg = await crearRegistro(ctx, producto, moneda, "transferencia");
   if (!reg) return { codigo: "invalido" };
+  if ("limiteTokens" in reg) return { codigo: "limiteTokens" };
   if ("error" in reg) return { codigo: "otro", detalle: reg.error };
   return { codigo: "ok", pagoId: reg.id, referencia: reg.referencia };
 }

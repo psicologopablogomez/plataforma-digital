@@ -446,6 +446,117 @@ begin
     reset role;
   end;
 
+  -- ===== Escucha breve: tokens, solicitudes y chat (migración 20261220) =====
+  declare
+    v  uuid := '00000000-0000-0000-0000-0000000000d3'; -- paciente propio de este bloque
+    s1 uuid := '00000000-0000-0000-0000-000000000b01'; -- escucha de x con p1 (en curso)
+    s2 uuid := '00000000-0000-0000-0000-000000000b02'; -- escucha de y con p2 (en curso)
+    origen text;
+  begin
+    insert into auth.users (id, email) values (v, 'v@prueba.test');
+    insert into public.escuchas (id, paciente_id, profesional_id, modalidad, estado, inicio_en, fin_en) values
+      (s1, x, p1, 'chat', 'en_curso', now(), now() + interval '10 minutes'),
+      (s2, y, p2, 'chat', 'en_curso', now(), now() + interval '10 minutes');
+    insert into public.tokens_comprados (paciente_id) values (x), (y);
+
+    -- Consumo de tokens (como servidor): primero el gratuito de la semana, luego los comprados, nunca de más
+    origen := public.consumir_token_escucha(v, date '2026-01-05', null);
+    r := r || case when origen = 'gratis' then 'OK    ' else 'FALLA ' end || E'el primer token de la semana es el gratuito\n';
+    origen := public.consumir_token_escucha(v, date '2026-01-05', null);
+    r := r || case when origen is null then 'OK    ' else 'FALLA ' end || E'el token gratuito NO se puede usar dos veces en la misma semana\n';
+    origen := public.consumir_token_escucha(v, date '2026-01-12', null);
+    r := r || case when origen = 'gratis' then 'OK    ' else 'FALLA ' end || E'el token gratuito se renueva la semana siguiente\n';
+    insert into public.tokens_comprados (paciente_id) values (v);
+    origen := public.consumir_token_escucha(v, date '2026-01-12', null);
+    r := r || case when origen = 'comprado' then 'OK    ' else 'FALLA ' end || E'con el gratuito usado se descuenta un token comprado\n';
+    origen := public.consumir_token_escucha(v, date '2026-01-12', null);
+    r := r || case when origen is null then 'OK    ' else 'FALLA ' end || E'sin tokens no se descuenta nada\n';
+
+    -- Paciente X
+    perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.tokens_comprados;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo sus tokens comprados (' || n || E')\n';
+    ok := false;
+    begin insert into public.tokens_comprados (paciente_id) values (x); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede regalarse tokens\n';
+    ok := false;
+    begin insert into public.tokens_gratis_usados (paciente_id, semana) values (x, date '2030-01-07'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede tocar el registro del token gratuito\n';
+    ok := false;
+    begin perform public.consumir_token_escucha(x, date '2030-01-07', null); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede ejecutar consumir_token_escucha\n';
+    ok := false;
+    begin insert into public.escuchas (paciente_id, profesional_id, modalidad) values (x, p1, 'chat'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede crear solicitudes por su cuenta\n';
+    ok := false;
+    begin update public.escuchas set estado = 'finalizada' where id = s1; exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede cambiar el estado de una escucha\n';
+    select count(*) into n from public.escuchas;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el paciente ve solo sus escuchas (' || n || E')\n';
+    select count(*) into n from public.mis_profesionales_escucha() where id = p1;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente ve la disponibilidad de su profesional\n';
+    select count(*) into n from public.mis_profesionales_escucha() where id = p2;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el paciente NO ve profesionales que no son suyos\n';
+    select count(*) into n from public.perfiles_profesionales where id = p1;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el paciente NO lee la disponibilidad directamente del perfil\n';
+    insert into public.mensajes_escucha (escucha_id, autor_id, texto) values (s1, x, 'hola');
+    get diagnostics n = row_count;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el paciente escribe en su chat en curso\n';
+    ok := false;
+    begin insert into public.mensajes_escucha (escucha_id, autor_id, texto) values (s1, y, 'suplantado'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'nadie puede escribir haciéndose pasar por otra persona\n';
+    ok := false;
+    begin insert into public.mensajes_escucha (escucha_id, autor_id, texto) values (s2, x, 'intruso'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede escribir en el chat de otra persona\n';
+    ok := false;
+    begin insert into public.mensajes_escucha (escucha_id, autor_id, texto) values (s1, x, repeat('a', 1001)); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un mensaje de más de 1000 caracteres es rechazado\n';
+    reset role;
+
+    -- Profesional P1: lee y escribe en el chat de su paciente; marca su disponibilidad
+    perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    insert into public.mensajes_escucha (escucha_id, autor_id, texto) values (s1, p1, 'te escucho');
+    get diagnostics n = row_count;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional escribe en el chat de su paciente\n';
+    select count(*) into n from public.mensajes_escucha where escucha_id = s1;
+    r := r || case when n = 2 then 'OK    ' else 'FALLA ' end || 'el profesional lee los mensajes de su chat (' || n || E')\n';
+    select count(*) into n from public.mensajes_escucha where escucha_id = s2;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO lee chats de otros\n';
+    select count(*) into n from public.tokens_comprados;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve los tokens de los pacientes\n';
+    update public.perfiles_profesionales set escucha_hasta = now() + interval '2 hours' where id = p1;
+    get diagnostics n = row_count;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional marca su disponibilidad\n';
+    select count(*) into n from public.mis_profesionales_escucha();
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'quien no es paciente no obtiene lista de profesionales\n';
+    reset role;
+
+    -- Otro paciente (Y) no ve nada del chat de X; el superadministrador tampoco lo lee
+    perform set_config('request.jwt.claims', json_build_object('sub', y::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.mensajes_escucha where escucha_id = s1;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro paciente NO lee el chat ajeno\n';
+    select count(*) into n from public.escuchas where id = s1;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro paciente NO ve las escuchas ajenas\n';
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.mensajes_escucha where escucha_id in (s1, s2);
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el superadministrador NO lee los chats de escucha\n';
+    reset role;
+
+    -- Al pasar los 10 minutos ya no se puede escribir
+    update public.escuchas set fin_en = now() - interval '1 minute' where id = s1;
+    perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    ok := false;
+    begin insert into public.mensajes_escucha (escucha_id, autor_id, texto) values (s1, x, 'tarde'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'pasados los 10 minutos ya no se puede escribir\n';
+    reset role;
+  end;
+
   -- ===== Informe =====
   fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;
   -- El error deshace todo lo creado arriba; el informe va en el mensaje.

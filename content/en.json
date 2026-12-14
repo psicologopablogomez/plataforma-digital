@@ -304,7 +304,7 @@
     },
     "escucha": {
       "titulo": "When you need to talk before your next session",
-      "texto": "If you have an active membership, you get 2 listening spaces of 10 minutes each week, at no extra cost, to share something specific or simply be heard. They don't replace your session: they are support between sessions. You book them from My space. If you need more, you can buy additional spaces [[POR DEFINIR: precio]]."
+      "texto": "All patients get 1 free token each week, renewed every Monday and not accumulated, for a 10-minute brief listening session by chat or call: to share something specific or simply be heard. It does not replace your session: it is support between sessions. You use it from My space. If you need more, you can buy extra tokens for COP 10,000 each (up to 3 per week). It is not an emergency service."
     },
     "talleres": {
       "titulo": "Workshops and events",
@@ -484,7 +484,7 @@
       },
       {
         "p": "How does the membership work?",
-        "r": "After your first session you choose 4 or 8 sessions a month. It includes 2 brief listening spaces each week."
+        "r": "After your first session you choose 4 or 8 sessions a month. All patients also get 1 free brief listening session each week."
       },
       {
         "p": "My partner doesn't want to come. Can I start on my own?",
@@ -584,7 +584,7 @@
       "texto": "They are 10 minutes, at no extra cost. They don't replace your session: they are support between sessions.",
       "quedan": "You have {n} of {total} spaces left this week",
       "agendar": "Book a listening space",
-      "sinEspacios": "You have already used your 2 spaces this week.",
+      "sinEspacios": "You have already used your space this week.",
       "adicional": "You can buy an additional space",
       "demo": "Demo: when you tap the button, one space is deducted.",
       "reiniciar": "Reset demo"
@@ -829,7 +829,8 @@
         "pacientes": "My patients",
         "asistencia": "Attendance",
         "perfil": "My profile",
-        "clave": "Change password"
+        "clave": "Change password",
+        "escucha": "Brief listening"
       },
       "estados": {
         "programada": "Scheduled",
@@ -1028,6 +1029,7 @@
           "cita_creada": "An appointment was created with {paciente}: {fecha}.",
           "cita_cambiada": "An appointment with {paciente} changed: now {fecha}.",
           "cita_cancelada": "The appointment with {paciente} was cancelled ({fecha}).",
+          "escucha_solicitada": "{paciente} asked for a brief listening session.",
           "otro": "You have a new notification."
         }
       },
@@ -1047,6 +1049,52 @@
           "actual": "The current password is not correct.",
           "otro": "We couldn't change it. Try again."
         }
+      },
+      "escucha": {
+        "titulo": "Brief listening",
+        "intro": "Patients can ask you for a 10-minute listening session while you are available.",
+        "disponible": "You are available until {hora}.",
+        "noDisponible": "You are not available now.",
+        "activar": "I am available for {horas} hours",
+        "desactivar": "I am no longer available",
+        "avisoMeet": "To take calls, add your Meet link in My profile.",
+        "solicitudes": "Requests",
+        "sinSolicitudes": "There are no pending requests.",
+        "pidio": "{paciente} asked for a session by {modalidad}.",
+        "aceptar": "Accept",
+        "rechazar": "Decline",
+        "enCurso": "In progress with {paciente}",
+        "tiempoRestante": "Time left: {tiempo}",
+        "entrarLlamada": "Join the call (Meet)",
+        "terminar": "End now",
+        "historial": "History",
+        "sinHistorial": "You haven't attended brief listening sessions yet.",
+        "tu": "You",
+        "chatVacio": "No messages yet.",
+        "escribe": "Write a message",
+        "enviar": "Send",
+        "chatCerrado": "The session ended: messages can no longer be sent.",
+        "errores": {
+          "sinTokens": "The patient no longer has an available token; the request was cancelled and nothing was charged.",
+          "sinMeet": "Add your Meet link in My profile to take calls.",
+          "noEncontrada": "The request already changed or expired.",
+          "sinPermiso": "You don't have permission for this action.",
+          "otro": "We couldn't complete the action. Try again."
+        },
+        "estados": {
+          "solicitada": "Requested",
+          "en_curso": "In progress",
+          "finalizada": "Finished",
+          "rechazada": "Declined",
+          "cancelada": "Cancelled",
+          "expirada": "Expired"
+        },
+        "modalidades": {
+          "chat": "chat",
+          "llamada": "call"
+        },
+        "ultimoMinuto": "Less than 1 minute left.",
+        "notaLlamada": "Meet does not hang up by itself: keep this tab open and you will hear one tone when 1 minute is left and three when time is up. Then end the call."
       }
     },
     "panelPaciente": {
@@ -1190,6 +1238,7 @@
           "pago_confirmado": "Your payment was confirmed: you now have {sesiones} session(s) available.",
           "pago_rechazado": "We could not verify your transfer. Check My payments.",
           "reembolso_pagado": "Your refund was processed.",
+          "token_confirmado": "Your payment was confirmed: you now have 1 brief listening token.",
           "otro": "You have a new notification."
         }
       },
@@ -1234,6 +1283,10 @@
           "plan8": {
             "nombre": "Plan of 8 sessions",
             "detalle": "8 sessions of 50 minutes"
+          },
+          "token": {
+            "nombre": "Brief listening token",
+            "detalle": "1 listening session of 10 minutes (chat or call)"
           }
         },
         "precioNormal": "Regular price",
@@ -1290,9 +1343,75 @@
           "limite": "You have too many pending payments. Complete or cancel one.",
           "noEncontrado": "We couldn't find that payment or it already changed. Reload the page.",
           "archivo": "The file must be an image or a PDF of at most 5 MB.",
-          "otro": "We couldn't complete the action. Try again."
+          "otro": "We couldn't complete the action. Try again.",
+          "limiteTokens": "You already bought the maximum of {max} tokens this week. It renews on Monday."
         },
-        "transferenciaCreada": "Done. We created your transfer: below you will find the bank details and the place to upload your receipt."
+        "transferenciaCreada": "Done. We created your transfer: below you will find the bank details and the place to upload your receipt.",
+        "tokenTitulo": "Brief listening tokens",
+        "tokenIntro": "On top of your free weekly token, you can buy extra tokens, one at a time: up to {max} per week. Each token gives you a 10-minute listening session.",
+        "tokenSemana": "This week: {n} of {max} bought.",
+        "comprarToken": "Buy 1 token"
+      },
+      "escucha": {
+        "titulo": "Brief listening",
+        "intro": "Ten minutes to share something specific or simply be heard, by chat or by call. It does not replace your session.",
+        "emergencia": "Brief listening is not an emergency service. If you are in danger or in crisis, call your country's emergency line now.",
+        "tokensTitulo": "Your tokens",
+        "gratisDisponible": "Free token this week: available",
+        "gratisUsado": "Free token this week: already used",
+        "renueva": "Renews on Monday {fecha} (in your time zone).",
+        "comprados": "Purchased tokens available: {n}",
+        "comprar": "Buy tokens",
+        "usar": "Use brief listening",
+        "pedirTitulo": "Ask for your session",
+        "profesional": "Professional",
+        "modalidad": "How do you prefer?",
+        "chat": "Chat on the platform",
+        "llamada": "Call by Meet",
+        "noDisponible": "Your professional is not available right now. Try again later.",
+        "sinTokens": "You have no tokens available now. Your free token renews on Monday, or you can buy one.",
+        "esperando": "Waiting for {profesional} to answer…",
+        "esperandoAyuda": "If there is no answer in {min} minutes, the request is cancelled and your token is not used.",
+        "cancelarSolicitud": "Cancel request",
+        "enCurso": "Your session is in progress",
+        "tiempoRestante": "Time left: {tiempo}",
+        "entrarLlamada": "Join the call (Meet)",
+        "terminar": "End now",
+        "terminada": "Your session ended. Thank you for using this space.",
+        "rechazada": "Your professional could not attend you now. Your token was not used.",
+        "cancelada": "The request was cancelled and your token was not used.",
+        "expirada": "The request expired without an answer and your token was not used.",
+        "nueva": "Ask for another session",
+        "sinProfesional": "You don't have an assigned professional yet.",
+        "consentimiento": "Before using brief listening you need to accept the informed consent in My profile.",
+        "sinMeet": "Your professional does not have a Meet link for calls yet. Choose chat.",
+        "yaHayUna": "You already have an open session.",
+        "noEncontrada": "We couldn't find the request or it already changed. Reload the page.",
+        "sinPermiso": "You don't have permission for this action.",
+        "otro": "We couldn't complete the action. Try again.",
+        "cargando": "Loading…",
+        "chatVacio": "Write your first message.",
+        "escribe": "Write a message",
+        "enviar": "Send",
+        "chatCerrado": "The session ended: messages can no longer be sent.",
+        "tu": "You",
+        "otra": "Professional",
+        "historial": "Previous sessions",
+        "historialVacio": "You haven't used brief listening yet.",
+        "estados": {
+          "solicitada": "Requested",
+          "en_curso": "In progress",
+          "finalizada": "Finished",
+          "rechazada": "Declined",
+          "cancelada": "Cancelled",
+          "expirada": "Expired"
+        },
+        "modalidades": {
+          "chat": "Chat",
+          "llamada": "Call"
+        },
+        "ultimoMinuto": "Less than 1 minute left.",
+        "notaLlamada": "Meet does not hang up by itself: keep this tab open and you will hear one tone when 1 minute is left and three when time is up. Then end the call."
       }
     }
   },
@@ -1934,7 +2053,7 @@
             "texto": [],
             "lista": [
               "The free listening session for new people costs nothing. If you can't attend, cancel it so someone else can use the slot.",
-              "Members' 2 weekly slots are counted when booked and don't carry over to another week. If you cancel with 24 hours' notice, you get the slot back."
+              "The free weekly token is counted when the professional accepts your session and does not carry over to another week."
             ],
             "cierre": []
           },

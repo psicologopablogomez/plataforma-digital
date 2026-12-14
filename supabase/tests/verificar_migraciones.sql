@@ -90,4 +90,23 @@ select
     and not has_function_privilege('authenticated', 'public.acreditar_pago(uuid, uuid)', 'execute')
   ) as g1_pagos_solo_servidor,
   exists (select 1 from storage.buckets where id = 'comprobantes' and public = false and file_size_limit = 5242880) as g2_bucket_comprobantes_privado,
-  (select count(*) = 2 from public.datos_bancarios) as g3_datos_bancarios;
+  (select count(*) = 2 from public.datos_bancarios) as g3_datos_bancarios,
+  -- 20261220: Mi espacio del paciente, etapa 4 (escucha breve)
+  (
+    to_regclass('public.escuchas') is not null
+    and to_regclass('public.mensajes_escucha') is not null
+    and to_regclass('public.tokens_gratis_usados') is not null
+    and to_regclass('public.tokens_comprados') is not null
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'perfiles_profesionales' and column_name = 'escucha_hasta')
+  ) as h1_tablas_escucha,
+  (
+    not has_table_privilege('authenticated', 'public.escuchas', 'insert')
+    and not has_table_privilege('authenticated', 'public.escuchas', 'update')
+    and not has_table_privilege('authenticated', 'public.tokens_comprados', 'insert')
+    and not has_function_privilege('authenticated', 'public.consumir_token_escucha(uuid, date, uuid)', 'execute')
+    and has_function_privilege('authenticated', 'public.mis_profesionales_escucha()', 'execute')
+  ) as h2_escucha_solo_servidor,
+  exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'mensajes_escucha'
+  ) as h3_chat_en_tiempo_real;
