@@ -5,6 +5,7 @@
 export const MINUTOS_ESCUCHA = 10;
 export const MAX_TOKENS_COMPRADOS_POR_SEMANA = 3;
 export const MINUTOS_VIGENCIA_SOLICITUD = 15; // una solicitud sin respuesta caduca
+export const MINUTOS_PARA_ENTRAR = 5; // tras aceptar el profesional, plazo para que el paciente entre
 export const HORAS_DISPONIBILIDAD = 2; // cuánto dura "estoy disponible" antes de apagarse solo
 
 const DESFASE_COLOMBIA_MS = 5 * 3600000;

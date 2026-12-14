@@ -220,10 +220,10 @@ export default function PagosAdmin({
       <div className={tarjeta + " flex flex-col gap-4"}>
         <h3 className="text-lg font-bold text-oscuro">Datos bancarios para transferencias</h3>
         <p className="text-sm text-texto/80">
-          Este texto se le muestra al paciente cuando elige pagar por transferencia. Escribe banco, tipo y número de cuenta, titular y documento (Colombia) o titular, BSB y número de cuenta (Australia).
+          Este texto se le muestra al paciente cuando elige pagar por transferencia. Escribe banco, tipo y número de cuenta, titular y documento (Colombia) o titular, BSB y número de cuenta (Australia). La cuenta de Australia se usa también para dólares americanos: incluye el código SWIFT/BIC para transferencias internacionales.
         </p>
         <FormBanco pais="CO" titulo="Colombia (pesos colombianos)" inicial={bancos.CO} a={acciones} />
-        <FormBanco pais="AU" titulo="Australia (dólares australianos)" inicial={bancos.AU} a={acciones} />
+        <FormBanco pais="AU" titulo="Australia (dólares australianos y americanos)" inicial={bancos.AU} a={acciones} />
       </div>
     </div>
   );

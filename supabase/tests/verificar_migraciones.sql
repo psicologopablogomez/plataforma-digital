@@ -90,7 +90,7 @@ select
     and not has_function_privilege('authenticated', 'public.acreditar_pago(uuid, uuid)', 'execute')
   ) as g1_pagos_solo_servidor,
   exists (select 1 from storage.buckets where id = 'comprobantes' and public = false and file_size_limit = 5242880) as g2_bucket_comprobantes_privado,
-  (select count(*) = 2 from public.datos_bancarios) as g3_datos_bancarios,
+  (select count(*) = 2 from public.datos_bancarios where pais in ('CO', 'AU')) as g3_datos_bancarios,
   -- 20261220: Mi espacio del paciente, etapa 4 (escucha breve)
   (
     to_regclass('public.escuchas') is not null
@@ -121,4 +121,31 @@ select
     and has_function_privilege('authenticated', 'public.completar_material(uuid, jsonb)', 'execute')
     and not has_function_privilege('anon', 'public.completar_material(uuid, jsonb)', 'execute')
   ) as i2_respuestas_protegidas,
-  exists (select 1 from storage.buckets where id = 'materiales' and not public) as i3_pdf_privados;
+  exists (select 1 from storage.buckets where id = 'materiales' and not public) as i3_pdf_privados,
+  -- 20261222: panel del superadministrador
+  (
+    to_regclass('public.pagos_sin_identificar') is not null
+    and not has_table_privilege('authenticated', 'public.pagos_sin_identificar', 'insert')
+    and not has_function_privilege('authenticated', 'public.vincular_pago(uuid, uuid, text, uuid)', 'execute')
+  ) as j1_pagos_sin_identificar,
+  exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'escuchas' and column_name = 'aceptada_en'
+  ) as j2_escucha_aceptada,
+  exists (select 1 from public.datos_bancarios where pais = 'US') as j3_transferencias_usd,
+  -- 20261223: pagos a profesionales
+  (
+    to_regclass('public.ajustes_profesional') is not null
+    and not has_table_privilege('anon', 'public.ajustes_profesional', 'select')
+  ) as k1_pagos_a_profesionales,
+  -- 20261224: datos bancarios del profesional y pago mensual
+  (
+    to_regclass('public.datos_pago_profesional') is not null
+    and to_regclass('public.liquidaciones') is not null
+    and not has_table_privilege('anon', 'public.datos_pago_profesional', 'select')
+  ) as l1_datos_y_pago_mensual,
+  -- 20261225: cuentas desde las que se paga
+  (
+    to_regclass('public.cuentas_origen') is not null
+    and not has_table_privilege('anon', 'public.cuentas_origen', 'select')
+  ) as m1_cuentas_de_pago;

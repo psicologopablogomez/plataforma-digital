@@ -6,8 +6,8 @@ import ChatEscucha from "@/components/escucha/ChatEscucha";
 import { useAlertasFin } from "@/components/escucha/usar-alertas-fin";
 import { useRestante } from "@/components/escucha/usar-restante";
 import { botonChico, plantilla } from "@/components/profesional/estilos";
-import { cancelarSolicitudEscucha, finalizarEscucha, pedirEscucha, type ResultadoEscucha } from "@/lib/acciones-escucha";
-import { MINUTOS_VIGENCIA_SOLICITUD, semanaColombia } from "@/lib/escucha/semana";
+import { cancelarSolicitudEscucha, entrarEscucha, finalizarEscucha, pedirEscucha, type ResultadoEscucha } from "@/lib/acciones-escucha";
+import { MINUTOS_PARA_ENTRAR, MINUTOS_VIGENCIA_SOLICITUD, semanaColombia } from "@/lib/escucha/semana";
 import { enlaceSeguro, type ContextoPaciente } from "@/lib/paciente/tipos";
 import { claveDia, formatoDia } from "@/lib/profesional/zona";
 
@@ -17,9 +17,10 @@ type Escucha = {
   id: string;
   profesional_id: string;
   modalidad: "chat" | "llamada";
-  estado: "solicitada" | "en_curso" | "finalizada" | "rechazada" | "cancelada" | "expirada";
+  estado: "solicitada" | "aceptada" | "en_curso" | "finalizada" | "rechazada" | "cancelada" | "expirada";
   enlace_meet: string | null;
   creado_en: string;
+  aceptada_en: string | null;
   inicio_en: string | null;
   fin_en: string | null;
 };
@@ -29,6 +30,7 @@ type ProEscucha = { id: string; nombre: string | null; disponible: boolean; con_
 function estadoReal(e: Escucha, ahora: number): Escucha["estado"] {
   if (e.estado === "en_curso" && e.fin_en && new Date(e.fin_en).getTime() <= ahora) return "finalizada";
   if (e.estado === "solicitada" && new Date(e.creado_en).getTime() < ahora - MINUTOS_VIGENCIA_SOLICITUD * 60000) return "expirada";
+  if (e.estado === "aceptada" && e.aceptada_en && new Date(e.aceptada_en).getTime() < ahora - MINUTOS_PARA_ENTRAR * 60000) return "expirada";
   return e.estado;
 }
 
@@ -112,7 +114,7 @@ export default function SeccionEscucha({ ctx, alIr }: { ctx: ContextoPaciente; a
         sb.rpc("mis_profesionales_escucha"),
         sb
           .from("escuchas")
-          .select("id, profesional_id, modalidad, estado, enlace_meet, creado_en, inicio_en, fin_en")
+          .select("id, profesional_id, modalidad, estado, enlace_meet, creado_en, aceptada_en, inicio_en, fin_en")
           .eq("paciente_id", usuario.id)
           .order("creado_en", { ascending: false })
           .limit(20),
@@ -141,7 +143,7 @@ export default function SeccionEscucha({ ctx, alIr }: { ctx: ContextoPaciente; a
   const textoCodigo = (r: ResultadoEscucha) => th[r.codigo as keyof typeof th] as string | undefined;
   const activa = (escuchas ?? []).find((e) => {
     const s = estadoReal(e, ahora);
-    return s === "solicitada" || s === "en_curso";
+    return s === "solicitada" || s === "aceptada" || s === "en_curso";
   });
   const estadoActiva = activa ? estadoReal(activa, ahora) : null;
   const ultima = (escuchas ?? [])[0];
@@ -149,6 +151,15 @@ export default function SeccionEscucha({ ctx, alIr }: { ctx: ContextoPaciente; a
   const elegido = pros?.find((p) => p.id === profesional);
   const hayToken = !gratisUsado || comprados > 0;
   const fecha = (iso: string) => formatoDia(claveDia(iso, tz), idioma, { weekday: "long", day: "numeric", month: "long" });
+
+  async function entrar(id: string) {
+    setError("");
+    setOcupado(true);
+    const r = await entrarEscucha(id);
+    setOcupado(false);
+    if (r.codigo !== "ok") setError(textoCodigo(r) ?? th.otro);
+    recargar();
+  }
 
   async function pedir() {
     setError("");
@@ -184,6 +195,33 @@ export default function SeccionEscucha({ ctx, alIr }: { ctx: ContextoPaciente; a
           <p className="font-semibold text-oscuro">{plantilla(th.esperando, { profesional: nombreDe(activa.profesional_id) })}</p>
           <p className="text-sm text-texto/80">{plantilla(th.esperandoAyuda, { min: MINUTOS_VIGENCIA_SOLICITUD })}</p>
           <div>
+            <button
+              type="button"
+              onClick={async () => {
+                await cancelarSolicitudEscucha(activa.id);
+                recargar();
+              }}
+              className={botonChico}
+            >
+              {th.cancelarSolicitud}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {activa && estadoActiva === "aceptada" && (
+        <section role="status" className={tarjeta + " flex flex-col gap-3 border-azul"}>
+          <p className="text-lg font-bold text-oscuro">{plantilla(th.aceptada, { profesional: nombreDe(activa.profesional_id) })}</p>
+          <p className="text-sm text-texto/80">{plantilla(th.aceptadaAyuda, { min: MINUTOS_PARA_ENTRAR })}</p>
+          {error && (
+            <p role="alert" className="text-sm font-medium text-oscuro">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <button type="button" disabled={ocupado} onClick={() => entrar(activa.id)} className={estilosBoton("principal", "py-2 disabled:opacity-60")}>
+              {th.entrar}
+            </button>
             <button
               type="button"
               onClick={async () => {

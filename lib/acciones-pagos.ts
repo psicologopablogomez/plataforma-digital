@@ -16,6 +16,10 @@ export type ResultadoPago = { codigo: CodigoPago; url?: string; pagoId?: string;
 
 const MAX_PENDIENTES = 5;
 
+// Un pago con tarjeta que quedó a medias deja de contar para los límites después de 1 hora
+// (si Stripe lo confirmara más tarde, se acredita igual).
+const sinAbandonados = () => `metodo.neq.stripe,estado.neq.pendiente,creado_en.gt.${new Date(Date.now() - 3600000).toISOString()}`;
+
 async function llamante(): Promise<Contexto | null> {
   const ctx = await obtenerContexto();
   return ctx && ctx.activo && !ctx.debeCambiarClave && ctx.roles.includes("paciente") ? ctx : null;
@@ -26,7 +30,8 @@ async function demasiadosPendientes(paciente: string) {
     .from("pagos")
     .select("id", { count: "exact", head: true })
     .eq("paciente_id", paciente)
-    .in("estado", ["pendiente", "verificando"]);
+    .in("estado", ["pendiente", "verificando"])
+    .or(sinAbandonados());
   return (count ?? 0) >= MAX_PENDIENTES;
 }
 
@@ -38,6 +43,7 @@ async function llegoAlLimiteDeTokens(paciente: string) {
     .eq("paciente_id", paciente)
     .eq("producto", "token")
     .in("estado", ["pendiente", "verificando", "pagado"])
+    .or(sinAbandonados())
     .gte("creado_en", semanaColombia().inicioIso);
   return (count ?? 0) >= MAX_TOKENS_COMPRADOS_POR_SEMANA;
 }
@@ -103,8 +109,7 @@ export async function iniciarPagoTarjeta(producto: string, moneda: string, lang:
 export async function iniciarTransferencia(producto: string, moneda: string): Promise<ResultadoPago> {
   const ctx = await llamante();
   if (!ctx) return { codigo: "sinPermiso" };
-  // Hay datos bancarios solo para Colombia (COP) y Australia (AUD).
-  if (!esProducto(producto) || !esMoneda(moneda) || moneda === "USD") return { codigo: "invalido" };
+  if (!esProducto(producto) || !esMoneda(moneda)) return { codigo: "invalido" };
   if (await demasiadosPendientes(ctx.id)) return { codigo: "limite" };
   const reg = await crearRegistro(ctx, producto, moneda, "transferencia");
   if (!reg) return { codigo: "invalido" };

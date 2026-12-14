@@ -386,7 +386,7 @@ begin
     r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede cambiar el lote ni la reserva de una cita\n';
     select count(*) into n from public.profesionales_cal;
     r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el paciente NO ve los tipos de cita de Cal.com\n';
-    select count(*) into n from public.datos_bancarios;
+    select count(*) into n from public.datos_bancarios where pais in ('CO', 'AU');
     r := r || case when n = 2 then 'OK    ' else 'FALLA ' end || 'el paciente ve los datos bancarios (' || n || E')\n';
     update public.datos_bancarios set texto = 'cuenta falsa' where pais = 'CO';
     get diagnostics n = row_count;
@@ -649,6 +649,131 @@ begin
     r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el superadministrador NO lee materiales ni cuestionarios\n';
     reset role;
   end;
+
+  -- ===== Panel del superadministrador (migración 20261222) =====
+  declare
+    u   uuid := '00000000-0000-0000-0000-0000000000d5'; -- paciente propio de este bloque
+    sin1 uuid := '00000000-0000-0000-0000-000000000d01';
+    pago uuid;
+  begin
+    insert into auth.users (id, email) values (u, 'admin-pagos@prueba.test');
+    insert into public.pagos_sin_identificar (id, origen, monto, moneda, correo) values (sin1, 'stripe', 100000, 'COP', 'alguien@prueba.test');
+
+    pago := public.vincular_pago(sin1, p1, 'sesion', a);
+    r := r || case when pago is null then 'OK    ' else 'FALLA ' end || E'no se puede vincular un pago a quien no es paciente\n';
+    pago := public.vincular_pago(sin1, u, 'sesion', a);
+    select count(*) into n from public.lotes_sesiones where paciente_id = u;
+    r := r || case when pago is not null and n = 1 then 'OK    ' else 'FALLA ' end || E'vincular un pago acredita la sesión al paciente\n';
+    pago := public.vincular_pago(sin1, u, 'sesion', a);
+    select count(*) into n from public.lotes_sesiones where paciente_id = u;
+    r := r || case when pago is null and n = 1 then 'OK    ' else 'FALLA ' end || E'un pago no se puede vincular dos veces\n';
+
+    ok := true;
+    begin update public.datos_bancarios set texto = texto where pais = 'US'; exception when others then ok := false; end;
+    r := r || case when ok and exists (select 1 from public.datos_bancarios where pais = 'US') then 'OK    ' else 'FALLA ' end || E'existe la cuenta para transferencias en dólares\n';
+
+    -- Superadministrador
+    perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.pagos_sin_identificar where id = sin1;
+    r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el superadministrador ve los pagos sin identificar\n';
+    ok := false;
+    begin perform public.vincular_pago(sin1, u, 'sesion', a); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'vincular pagos solo se puede desde el servidor\n';
+    reset role;
+
+    -- Profesional y paciente no los ven ni los escriben
+    perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.pagos_sin_identificar;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve los pagos sin identificar\n';
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', u::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.pagos_sin_identificar;
+    r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el paciente NO ve los pagos sin identificar\n';
+    ok := false;
+    begin insert into public.pagos_sin_identificar (origen, monto, moneda) values ('manual', 1, 'COP'); exception when others then ok := true; end;
+    r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente NO puede anotar pagos\n';
+    reset role;
+  end;
+
+  -- ===== Pagos a profesionales (migración 20261223) =====
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  ok := true;
+  begin insert into public.ajustes_profesional (profesional_id, periodo, monto, moneda, motivo) values (p1, date '2026-12-01', 50, 'AUD', 'Taller de grupo'); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el superadministrador agrega un adicional\n';
+  ok := false;
+  begin insert into public.ajustes_profesional (profesional_id, periodo, monto, moneda, motivo) values (p1, date '2026-12-01', 50, 'AUD', ' '); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un adicional sin motivo es rechazado\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.ajustes_profesional;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve ni toca los adicionales\n';
+  ok := false;
+  begin insert into public.ajustes_profesional (profesional_id, periodo, monto, moneda, motivo) values (p1, date '2026-12-01', 999, 'AUD', 'autopago'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede agregarse un pago\n';
+  reset role;
+
+  -- ===== Datos bancarios y pago mensual (migración 20261224) =====
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  ok := true;
+  begin insert into public.datos_pago_profesional (profesional_id, pais, titular, banco, numero) values (p1, 'CO', 'Titular Prueba', 'Banco', '123456'); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional guarda sus datos bancarios\n';
+  ok := false;
+  begin insert into public.datos_pago_profesional (profesional_id, pais, titular, banco, numero) values (p2, 'CO', 'Intruso', 'Banco', '999999'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO escribe la cuenta de otro\n';
+  ok := false;
+  begin insert into public.liquidaciones (profesional_id, periodo, total) values (p1, date '2026-11-01', '1 AUD'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede marcarse como pagado\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', p2::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.datos_pago_profesional where profesional_id = p1;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro profesional NO ve la cuenta bancaria\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.datos_pago_profesional;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'un paciente NO ve cuentas de profesionales\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.datos_pago_profesional where profesional_id = p1;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el superadministrador ve la cuenta para pagar\n';
+  update public.datos_pago_profesional set numero = '000000' where profesional_id = p1;
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el superadministrador NO cambia la cuenta del profesional\n';
+  insert into public.liquidaciones (profesional_id, periodo, total) values (p1, date '2026-12-01', '50 AUD');
+  ok := false;
+  begin insert into public.liquidaciones (profesional_id, periodo, total) values (p1, date '2026-12-01', '50 AUD'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un mes no se puede pagar dos veces\n';
+  ok := false;
+  begin insert into public.ajustes_profesional (profesional_id, periodo, monto, moneda, motivo) values (p1, date '2026-12-01', 10, 'AUD', 'tarde'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'con el mes pagado no se agregan adicionales\n';
+  reset role;
+
+  -- ===== Cuentas desde las que se paga (migración 20261225) =====
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  ok := true;
+  begin insert into public.cuentas_origen (nombre, banco_url, moneda) values ('Prueba', 'https://banco.example.com/entrar', 'COP'); exception when others then ok := false; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el superadministrador guarda una cuenta de pago\n';
+  ok := false;
+  begin insert into public.cuentas_origen (nombre, banco_url, moneda) values ('Mala', 'javascript:alert(1)', 'COP'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'una dirección que no es https es rechazada\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.cuentas_origen;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional NO ve las cuentas de pago\n';
+  ok := false;
+  begin insert into public.cuentas_origen (nombre, banco_url, moneda) values ('Falsa', 'https://falso.example.com', 'COP'); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede agregar cuentas de pago\n';
+  reset role;
 
   -- ===== Informe =====
   fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;

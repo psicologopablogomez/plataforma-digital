@@ -1,7 +1,7 @@
 "use server";
 
 import { obtenerContexto, type Contexto } from "@/lib/auth";
-import { MINUTOS_ESCUCHA, MINUTOS_VIGENCIA_SOLICITUD, semanaColombia } from "@/lib/escucha/semana";
+import { MINUTOS_ESCUCHA, MINUTOS_PARA_ENTRAR, MINUTOS_VIGENCIA_SOLICITUD, semanaColombia } from "@/lib/escucha/semana";
 import { clienteAdmin } from "@/lib/supabase/admin";
 
 // Escucha breve (10 minutos, por chat o por llamada). Estas acciones usan la llave secreta, así que cada una
@@ -41,6 +41,11 @@ async function cerrarVencidas() {
     .update({ estado: "expirada" })
     .eq("estado", "solicitada")
     .lt("creado_en", new Date(ahora - MINUTOS_VIGENCIA_SOLICITUD * MIN).toISOString());
+  await sb
+    .from("escuchas")
+    .update({ estado: "expirada" })
+    .eq("estado", "aceptada")
+    .lt("aceptada_en", new Date(ahora - MINUTOS_PARA_ENTRAR * MIN).toISOString());
   await sb.from("escuchas").update({ estado: "finalizada" }).eq("estado", "en_curso").lt("fin_en", new Date(ahora).toISOString());
 }
 
@@ -108,17 +113,28 @@ export async function cancelarSolicitudEscucha(id: string): Promise<ResultadoEsc
     .update({ estado: "cancelada" })
     .eq("id", id)
     .eq("paciente_id", ctx.id)
-    .eq("estado", "solicitada")
+    .in("estado", ["solicitada", "aceptada"])
     .select("id");
   return data?.length ? { codigo: "ok" } : { codigo: "noEncontrada" };
 }
 
-// Profesional: acepta (empieza el reloj de 10 minutos y se descuenta el token) o rechaza (no se descuenta nada).
+// Profesional: acepta (queda esperando a que el paciente entre; aún no se gasta nada) o rechaza.
 export async function responderEscucha(id: string, aceptar: boolean): Promise<ResultadoEscucha> {
   const ctx = await comoProfesional();
   if (!ctx) return { codigo: "sinPermiso" };
   const sb = clienteAdmin();
   await cerrarVencidas();
+
+  if (!aceptar) {
+    const { data } = await sb
+      .from("escuchas")
+      .update({ estado: "rechazada" })
+      .eq("id", id)
+      .eq("profesional_id", ctx.id)
+      .in("estado", ["solicitada", "aceptada"])
+      .select("id");
+    return data?.length ? { codigo: "ok" } : { codigo: "noEncontrada" };
+  }
 
   const { data: e } = await sb
     .from("escuchas")
@@ -128,11 +144,6 @@ export async function responderEscucha(id: string, aceptar: boolean): Promise<Re
     .eq("estado", "solicitada")
     .maybeSingle();
   if (!e) return { codigo: "noEncontrada" };
-
-  if (!aceptar) {
-    await sb.from("escuchas").update({ estado: "rechazada" }).eq("id", id).eq("estado", "solicitada");
-    return { codigo: "ok" };
-  }
 
   // El paciente debe seguir asignado a este profesional.
   const { data: asig } = await sb
@@ -151,6 +162,30 @@ export async function responderEscucha(id: string, aceptar: boolean): Promise<Re
     if (!meet) return { codigo: "sinMeet" };
   }
 
+  if (!(await hayTokenDisponible(e.paciente_id as string))) {
+    await sb.from("escuchas").update({ estado: "cancelada" }).eq("id", id).eq("estado", "solicitada");
+    return { codigo: "sinTokens" };
+  }
+
+  const { data: aceptada } = await sb
+    .from("escuchas")
+    .update({ estado: "aceptada", aceptada_en: new Date().toISOString(), enlace_meet: meet })
+    .eq("id", id)
+    .eq("estado", "solicitada")
+    .select("id");
+  if (!aceptada?.length) return { codigo: "noEncontrada" };
+  await sb.from("avisos").insert({ usuario_id: e.paciente_id, tipo: "escucha_aceptada", datos: {} });
+  return { codigo: "ok", id };
+}
+
+// Paciente: entra a la escucha aceptada. Solo ahora (con los dos presentes) empiezan los 10 minutos
+// y se gasta el token.
+export async function entrarEscucha(id: string): Promise<ResultadoEscucha> {
+  const ctx = await comoPaciente();
+  if (!ctx) return { codigo: "sinPermiso" };
+  const sb = clienteAdmin();
+  await cerrarVencidas();
+
   const inicio = new Date();
   const { data: abierta } = await sb
     .from("escuchas")
@@ -158,15 +193,15 @@ export async function responderEscucha(id: string, aceptar: boolean): Promise<Re
       estado: "en_curso",
       inicio_en: inicio.toISOString(),
       fin_en: new Date(inicio.getTime() + MINUTOS_ESCUCHA * MIN).toISOString(),
-      enlace_meet: meet,
     })
     .eq("id", id)
-    .eq("estado", "solicitada")
+    .eq("paciente_id", ctx.id)
+    .eq("estado", "aceptada")
     .select("id");
   if (!abierta?.length) return { codigo: "noEncontrada" };
 
   const { data: origen, error } = await sb.rpc("consumir_token_escucha", {
-    p_paciente: e.paciente_id,
+    p_paciente: ctx.id,
     p_semana: semanaColombia().lunes,
     p_escucha: id,
   });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requerirRol, ROLES, type Rol } from "@/lib/auth";
+import { requerirRol, ROLES } from "@/lib/auth";
 import { cerrarSesion } from "@/lib/acciones";
 import {
   actualizarCitaAdmin,
@@ -29,6 +30,12 @@ import { confirmarTransferencia, guardarDatosBancarios, rechazarTransferencia, r
 import { guardarTipoCitaCal, otorgarSesiones } from "@/lib/acciones-saldo";
 import { cambiarActivo, cambiarCorreo, crearCuentaAdmin, restablecerClave } from "@/lib/acciones-cuentas";
 import { opcionesDelCatalogo } from "@/lib/opciones";
+import Resumen from "@/components/admin/Resumen";
+import PagosProfesionales from "@/components/admin/PagosProfesionales";
+import SinIdentificar, { type SinIdentificarFila } from "@/components/admin/SinIdentificar";
+import { estadoPaciente, ETIQUETA_PACIENTE, nombreDe, nombrePaciente, rolesDe, type Asignacion, type Perfil } from "@/lib/admin/comun";
+import { REGLAS_PROVISIONALES } from "@/lib/admin/reglas";
+import { claveDia, rangoDeDias, sumarDias, zonaValida } from "@/lib/profesional/zona";
 
 export function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
   return tituloPagina(params, (t) => t.miEspacio.roles.superadministrador, {
@@ -39,15 +46,6 @@ export function generateMetadata({ params }: { params: Promise<{ lang: string }>
 const campo =
   "min-h-11 rounded-lg border border-oscuro/20 bg-white px-3 py-2 text-base text-texto focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/30";
 const tarjeta = "rounded-2xl border border-oscuro/10 bg-white p-5 shadow-sm";
-
-type Perfil = {
-  id: string;
-  correo: string;
-  nombre: string | null;
-  rol_principal: Rol;
-  roles_adicionales: Rol[];
-  activo: boolean;
-};
 
 const AVISOS: Record<string, string> = {
   roles: "Roles guardados.",
@@ -61,92 +59,172 @@ const AVISOS: Record<string, string> = {
   perfilGuardado: "Perfil guardado.",
 };
 
-const roles = (p: Perfil) => [p.rol_principal, ...p.roles_adicionales];
-const nombreDe = (p?: Perfil) => p?.nombre?.trim() || p?.correo || "—";
+const roles = rolesDe;
 
-// Vista del superadministrador (panel en español, de uso interno). Capa 2: requerirRol. Capa 3: RLS
-// y las funciones cambiar_roles / eliminar_usuario de Supabase. Todo se hace con la sesión de quien
-// entra; no usa la llave secreta.
+const PESTANAS = [
+  ["resumen", "Resumen"],
+  ["usuarios", "Usuarios"],
+  ["asignaciones", "Asignaciones"],
+  ["citas", "Citas"],
+  ["pagos", "Pagos"],
+  ["reglas", "Reglas provisionales"],
+] as const;
+type Pestana = (typeof PESTANAS)[number][0];
+
+const esFecha = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+
+type Busqueda = {
+  tab?: string;
+  aviso?: string;
+  detalle?: string;
+  q?: string;
+  rol?: string;
+  profesional?: string;
+  paciente?: string;
+  desde?: string;
+  hasta?: string;
+  estado?: string;
+  pago?: string;
+  sub?: string;
+  mes?: string;
+  comision?: string;
+};
+
+// Panel del superadministrador (en español, de uso interno). Capa 2: requerirRol. Capa 3: RLS
+// y las funciones de la base de datos. Las lecturas se hacen con la sesión de quien entra.
+// De los pacientes de otros profesionales solo se muestran nombre y estado; los chats y
+// cuestionarios no los puede leer el superadministrador (lo impide la base de datos).
 export default async function Admin({
   params,
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ aviso?: string; detalle?: string }>;
+  searchParams: Promise<Busqueda>;
 }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const ctx = await requerirRol(lang, "superadministrador");
   const t = getDictionary(lang);
-  const { aviso, detalle } = await searchParams;
+  const filtro = await searchParams;
+  const { aviso, detalle } = filtro;
+  const tab: Pestana = PESTANAS.some(([id]) => id === filtro.tab) ? (filtro.tab as Pestana) : "resumen";
 
-  const sb = await clienteServidor();
-  const [perfilesRes, asignRes, citasRes, proRes, calRes, lotesRes] = await Promise.all([
-    sb!.from("perfiles").select("id, correo, nombre, rol_principal, roles_adicionales, activo").order("creado_en"),
-    sb!.from("asignaciones").select("profesional_id, paciente_id, creado_en").order("creado_en", { ascending: false }),
-    sb!
-      .from("citas")
-      .select("id, inicio, fin, estado, profesional_id, paciente_id")
-      .order("inicio", { ascending: false })
-      .limit(50),
-    sb!.from("perfiles_profesionales").select("id, atenciones, especialidades, atenciones_otras, especialidades_otras"),
-    sb!.from("profesionales_cal").select("profesional_id, event_type_id"),
-    sb!.from("lotes_sesiones").select("paciente_id, total, usadas, vence_en"),
+  const sb = (await clienteServidor())!;
+  const [perfilesRes, asignRes] = await Promise.all([
+    sb.from("perfiles").select("id, correo, nombre, rol_principal, roles_adicionales, activo, zona_horaria").order("creado_en"),
+    sb.from("asignaciones").select("profesional_id, paciente_id, creado_en, alta_en").order("creado_en", { ascending: false }),
   ]);
-  const calPorPro = new Map(((calRes.data ?? []) as { profesional_id: string; event_type_id: number }[]).map((c) => [c.profesional_id, c.event_type_id]));
-  const ahoraIso = new Date().toISOString();
-  const saldoPorPaciente = new Map<string, number>();
-  for (const l of (lotesRes.data ?? []) as { paciente_id: string; total: number; usadas: number; vence_en: string | null }[]) {
-    if (!l.vence_en || l.vence_en > ahoraIso) saldoPorPaciente.set(l.paciente_id, (saldoPorPaciente.get(l.paciente_id) ?? 0) + l.total - l.usadas);
-  }
-  // Pagos por verificar, reembolsos pendientes y datos bancarios (solo el superadministrador los puede leer).
-  const [verifRes, reembRes, bancosRes] = await Promise.all([
-    sb!.from("pagos").select("id, paciente_id, producto, sesiones, moneda, monto_total, referencia, comprobante_ruta").eq("estado", "verificando").order("creado_en"),
-    sb!.from("citas").select("id, paciente_id, inicio, lote_id").eq("reembolso_estado", "pendiente").order("inicio"),
-    sb!.from("datos_bancarios").select("pais, texto"),
-  ]);
-  const lotesReemb = (reembRes.data ?? []).map((c) => c.lote_id).filter(Boolean) as string[];
-  const { data: lotesData } = lotesReemb.length
-    ? await sb!.from("lotes_sesiones").select("id, referencia").in("id", lotesReemb)
-    : { data: [] as { id: string; referencia: string | null }[] };
-  const refsPago = (lotesData ?? []).map((l) => l.referencia).filter((r): r is string => Boolean(r) && /^[0-9a-f-]{36}$/.test(r as string));
-  const { data: pagosReemb } = refsPago.length
-    ? await sb!.from("pagos").select("id, metodo, stripe_payment_intent").in("id", refsPago)
-    : { data: [] as { id: string; metodo: string; stripe_payment_intent: string | null }[] };
-  const catalogo = opcionesDelCatalogo(t);
-  type PerfilPro = { id: string; atenciones: string[]; especialidades: string[]; atenciones_otras: string[]; especialidades_otras: string[] };
-  const proPorId = new Map(((proRes.data ?? []) as PerfilPro[]).map((x) => [x.id, x]));
   const perfiles = (perfilesRes.data ?? []) as Perfil[];
   const porId = new Map(perfiles.map((p) => [p.id, p]));
-  const asignaciones = asignRes.data ?? [];
-  const citas = citasRes.data ?? [];
-  const profesionales = perfiles.filter((p) => roles(p).includes("profesional"));
-  const pacientes = perfiles.filter((p) => roles(p).includes("paciente"));
+  const asignaciones = (asignRes.data ?? []) as Asignacion[];
+  const profesionales = perfiles.filter((p) => rolesDe(p).includes("profesional"));
+  const pacientes = perfiles.filter((p) => rolesDe(p).includes("paciente"));
+  const miZona = porId.get(ctx.id)?.zona_horaria;
+  const tz = miZona && zonaValida(miZona) ? miZona : "America/Bogota";
+  const nombrePac = (id: string) => nombrePaciente(porId.get(id), ctx.id, asignaciones);
   const fecha = (iso: string) =>
-    new Date(iso).toLocaleString(lang === "es" ? "es" : "en", { dateStyle: "medium", timeStyle: "short" });
-  const nombrePac = (id: string) => nombreDe(porId.get(id));
-  const porVerificar: PagoPorVerificar[] = (verifRes.data ?? []).map((p) => ({
-    id: p.id as string,
-    paciente: nombrePac(p.paciente_id as string),
-    producto: p.producto as string,
-    sesiones: p.sesiones as number,
-    moneda: p.moneda as PagoPorVerificar["moneda"],
-    monto: Number(p.monto_total),
-    referencia: p.referencia as string,
-    tieneComprobante: Boolean(p.comprobante_ruta),
-  }));
-  const reembolsos: ReembolsoPendiente[] = (reembRes.data ?? []).map((c) => {
-    const lote = (lotesData ?? []).find((l) => l.id === c.lote_id);
-    const pago = (pagosReemb ?? []).find((p) => p.id === lote?.referencia);
-    return {
-      id: c.id as string,
-      paciente: nombrePac(c.paciente_id as string),
-      cuando: fecha(c.inicio as string),
-      origen: pago?.metodo === "stripe" && pago.stripe_payment_intent ? "stripe" : "manual",
-    };
-  });
-  const bancos = { CO: "", AU: "", ...Object.fromEntries((bancosRes.data ?? []).map((x) => [x.pais as string, x.texto as string])) };
-  const hayError = perfilesRes.error || asignRes.error || citasRes.error || proRes.error;
+    new Date(iso).toLocaleString(lang === "es" ? "es" : "en", { dateStyle: "medium", timeStyle: "short", timeZone: tz });
+  let hayError = Boolean(perfilesRes.error || asignRes.error);
+
+  // ---------- Datos de cada pestaña ----------
+  let usuariosVisibles: Perfil[] = [];
+  let calPorPro = new Map<string, number>();
+  type PerfilPro = { id: string; atenciones: string[]; especialidades: string[]; atenciones_otras: string[]; especialidades_otras: string[] };
+  let proPorId = new Map<string, PerfilPro>();
+  const catalogo = opcionesDelCatalogo(t);
+  if (tab === "usuarios") {
+    const [proRes, calRes] = await Promise.all([
+      sb.from("perfiles_profesionales").select("id, atenciones, especialidades, atenciones_otras, especialidades_otras"),
+      sb.from("profesionales_cal").select("profesional_id, event_type_id"),
+    ]);
+    hayError ||= Boolean(proRes.error || calRes.error);
+    proPorId = new Map(((proRes.data ?? []) as PerfilPro[]).map((x) => [x.id, x]));
+    calPorPro = new Map(((calRes.data ?? []) as { profesional_id: string; event_type_id: number }[]).map((c) => [c.profesional_id, c.event_type_id]));
+    const q = (filtro.q ?? "").trim().toLowerCase();
+    usuariosVisibles = perfiles.filter(
+      (p) =>
+        (!q || `${p.nombre ?? ""} ${p.correo}`.toLowerCase().includes(q)) &&
+        (!filtro.rol || rolesDe(p).includes(filtro.rol as Perfil["rol_principal"])),
+    );
+  }
+
+  type CitaFila = { id: string; inicio: string; fin: string; estado: string; pago_estado: string; profesional_id: string; paciente_id: string };
+  let citas: CitaFila[] = [];
+  const desde = esFecha(filtro.desde);
+  const hasta = esFecha(filtro.hasta);
+  if (tab === "citas") {
+    let c = sb.from("citas").select("id, inicio, fin, estado, pago_estado, profesional_id, paciente_id");
+    if (filtro.profesional) c = c.eq("profesional_id", filtro.profesional);
+    if (filtro.paciente) c = c.eq("paciente_id", filtro.paciente);
+    if (filtro.estado && (ESTADOS_CITA as readonly string[]).includes(filtro.estado)) c = c.eq("estado", filtro.estado);
+    if (filtro.pago === "pagado" || filtro.pago === "pendiente") c = c.eq("pago_estado", filtro.pago);
+    const limite = (dia: string) => rangoDeDias(dia, sumarDias(dia, 1), tz).desde;
+    if (desde) c = c.gte("inicio", limite(desde));
+    if (hasta) c = c.lt("inicio", limite(sumarDias(hasta, 1)));
+    const r = await c.order("inicio", { ascending: false }).limit(100);
+    hayError ||= Boolean(r.error);
+    citas = (r.data ?? []) as CitaFila[];
+  }
+
+  let porVerificar: PagoPorVerificar[] = [];
+  let reembolsos: ReembolsoPendiente[] = [];
+  let bancos = { CO: "", AU: "" };
+  let sinIdentificar: SinIdentificarFila[] = [];
+  const saldoPorPaciente = new Map<string, number>();
+  const subPagos = filtro.sub === "profesionales" || filtro.sub === "pagar" ? filtro.sub : "pacientes";
+  if (tab === "pagos" && subPagos === "pacientes") {
+    const [verifRes, reembRes, bancosRes, sinRes, lotesRes] = await Promise.all([
+      sb.from("pagos").select("id, paciente_id, producto, sesiones, moneda, monto_total, referencia, comprobante_ruta").eq("estado", "verificando").eq("metodo", "transferencia").order("creado_en"),
+      sb.from("citas").select("id, paciente_id, inicio, lote_id").eq("reembolso_estado", "pendiente").order("inicio"),
+      sb.from("datos_bancarios").select("pais, texto"),
+      sb.from("pagos_sin_identificar").select("id, origen, monto, moneda, correo, nota, recibido_en").eq("estado", "pendiente").order("recibido_en"),
+      sb.from("lotes_sesiones").select("paciente_id, total, usadas, vence_en"),
+    ]);
+    hayError ||= Boolean(verifRes.error || reembRes.error || bancosRes.error || sinRes.error || lotesRes.error);
+    const ahoraIso = new Date().toISOString();
+    for (const l of (lotesRes.data ?? []) as { paciente_id: string; total: number; usadas: number; vence_en: string | null }[]) {
+      if (!l.vence_en || l.vence_en > ahoraIso) saldoPorPaciente.set(l.paciente_id, (saldoPorPaciente.get(l.paciente_id) ?? 0) + l.total - l.usadas);
+    }
+    const lotesReemb = (reembRes.data ?? []).map((c) => c.lote_id).filter(Boolean) as string[];
+    const { data: lotesData } = lotesReemb.length
+      ? await sb.from("lotes_sesiones").select("id, referencia").in("id", lotesReemb)
+      : { data: [] as { id: string; referencia: string | null }[] };
+    const refsPago = (lotesData ?? []).map((l) => l.referencia).filter((r): r is string => Boolean(r) && /^[0-9a-f-]{36}$/.test(r as string));
+    const { data: pagosReemb } = refsPago.length
+      ? await sb.from("pagos").select("id, metodo, stripe_payment_intent").in("id", refsPago)
+      : { data: [] as { id: string; metodo: string; stripe_payment_intent: string | null }[] };
+    porVerificar = (verifRes.data ?? []).map((p) => ({
+      id: p.id as string,
+      paciente: nombrePac(p.paciente_id as string),
+      producto: p.producto as string,
+      sesiones: p.sesiones as number,
+      moneda: p.moneda as PagoPorVerificar["moneda"],
+      monto: Number(p.monto_total),
+      referencia: p.referencia as string,
+      tieneComprobante: Boolean(p.comprobante_ruta),
+    }));
+    reembolsos = (reembRes.data ?? []).map((c) => {
+      const lote = (lotesData ?? []).find((l) => l.id === c.lote_id);
+      const pago = (pagosReemb ?? []).find((p) => p.id === lote?.referencia);
+      return {
+        id: c.id as string,
+        paciente: nombrePac(c.paciente_id as string),
+        cuando: fecha(c.inicio as string),
+        origen: pago?.metodo === "stripe" && pago.stripe_payment_intent ? "stripe" : "manual",
+      };
+    });
+    bancos = { ...bancos, ...Object.fromEntries((bancosRes.data ?? []).map((x) => [x.pais as string, x.texto as string])) };
+    sinIdentificar = (sinRes.data ?? []).map((x) => ({
+      id: x.id as string,
+      origen: x.origen as "stripe" | "manual",
+      monto: Number(x.monto),
+      moneda: x.moneda as string,
+      correo: x.correo as string | null,
+      nota: x.nota as string | null,
+      cuando: claveDia(x.recibido_en as string, tz),
+    }));
+  }
+  const opcionesPaciente = pacientes.map((p) => ({ id: p.id, nombre: nombrePac(p.id) }));
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
@@ -180,20 +258,60 @@ export default async function Admin({
         </p>
       )}
 
-      {/* ---------- Personas y roles ---------- */}
-      <section className="mb-10 flex flex-col gap-4">
-        <h2 className="text-2xl font-bold text-oscuro">Personas y roles</h2>
-        <p className="text-sm text-texto/80">
-          Cambia el rol principal y los roles adicionales. No puedes cambiar ni eliminar tu propia cuenta.
-          Eliminar una cuenta borra también sus asignaciones y sus citas, y no se puede deshacer.
-        </p>
+      <nav className="mb-8 flex flex-wrap gap-2" aria-label="Secciones del panel">
+        {PESTANAS.map(([id, nombre]) => (
+          <Link
+            key={id}
+            href={`/${lang}/admin?tab=${id}`}
+            aria-current={tab === id ? "page" : undefined}
+            className={
+              tab === id
+                ? "inline-flex min-h-11 items-center rounded-full bg-azul px-4 py-2 text-sm font-semibold text-white"
+                : "inline-flex min-h-11 items-center rounded-full border border-azul px-4 py-2 text-sm font-semibold text-azul hover:bg-azul hover:text-white"
+            }
+          >
+            {nombre}
+          </Link>
+        ))}
+      </nav>
 
+      {tab === "resumen" && <Resumen sb={sb} perfiles={perfiles} asignaciones={asignaciones} tz={tz} />}
+
+      {tab === "usuarios" && (
+      <section className="flex flex-col gap-4">
+        <h2 className="text-2xl font-bold text-oscuro">Usuarios</h2>
+        <p className="text-sm text-texto/80">
+          Da de alta, cambia roles, restablece contraseñas y activa o desactiva cuentas. No puedes cambiar ni eliminar tu
+          propia cuenta. Eliminar una cuenta borra también sus asignaciones y sus citas, y no se puede deshacer.
+        </p>
         <AgregarPersona
           accion={crearCuentaAdmin.bind(null, lang)}
           roles={ROLES.map((r) => ({ id: r, etiqueta: t.miEspacio.roles[r] }))}
           t={t.miEspacio.cuentas}
         />
-        {perfiles.map((p) => {
+        <form method="get" className={`${tarjeta} flex flex-wrap items-end gap-3`}>
+          <input type="hidden" name="tab" value="usuarios" />
+          <label className="flex min-w-52 flex-1 flex-col gap-1 text-sm font-semibold text-oscuro">
+            Buscar por nombre o correo
+            <input name="q" defaultValue={filtro.q ?? ""} className={campo} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
+            Rol
+            <select name="rol" defaultValue={filtro.rol ?? ""} className={campo}>
+              <option value="">Todos</option>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t.miEspacio.roles[r]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className={estilosBoton("contorno", "py-2")}>
+            Filtrar
+          </button>
+        </form>
+        {usuariosVisibles.length === 0 && <p className="text-texto/80">Nadie coincide con la búsqueda.</p>}
+        {usuariosVisibles.map((p) => {
           const esYo = p.id === ctx.id;
           return (
             <div key={p.id} className={tarjeta}>
@@ -207,6 +325,9 @@ export default async function Admin({
                 )}
               </p>
               <p className="text-sm text-texto/80">{p.correo}</p>
+              {rolesDe(p).includes("paciente") && (
+                <p className="text-sm text-texto/80">Estado como paciente: <span className="font-semibold text-oscuro">{ETIQUETA_PACIENTE[estadoPaciente(p, asignaciones)]}</span></p>
+              )}
               {esYo ? (
                 <p className="mt-3 text-sm text-texto/80">
                   {roles(p).map((r) => t.miEspacio.roles[r]).join(" · ")}
@@ -274,12 +395,6 @@ export default async function Admin({
                   <TipoCitaCal profesional={p.id} actual={calPorPro.get(p.id) ?? null} alGuardar={guardarTipoCitaCal} />
                 </div>
               )}
-              {roles(p).includes("paciente") && (
-                <div className="mt-3">
-                  <p className="mb-2 text-sm text-texto/80">Sesiones disponibles: <span className="font-semibold text-oscuro">{saldoPorPaciente.get(p.id) ?? 0}</span></p>
-                  <OtorgarSesiones paciente={p.id} alOtorgar={otorgarSesiones} />
-                </div>
-              )}
               {!esYo && (
                 <div className="mt-3">
                   <CambiarCorreo
@@ -333,26 +448,10 @@ export default async function Admin({
           );
         })}
       </section>
+      )}
 
-      {/* ---------- Pagos ---------- */}
-      <section className="mb-10 flex flex-col gap-4">
-        <h2 className="text-2xl font-bold text-oscuro">Pagos y reembolsos</h2>
-        <PagosAdmin
-          porVerificar={porVerificar}
-          reembolsos={reembolsos}
-          bancos={bancos}
-          acciones={{
-            confirmar: confirmarTransferencia,
-            rechazar: rechazarTransferencia,
-            ver: verComprobante,
-            reembolsar: reembolsarCita,
-            guardarBanco: guardarDatosBancarios,
-          }}
-        />
-      </section>
-
-      {/* ---------- Asignaciones ---------- */}
-      <section className="mb-10 flex flex-col gap-4">
+      {tab === "asignaciones" && (
+      <section className="flex flex-col gap-4">
         <h2 className="text-2xl font-bold text-oscuro">Pacientes asignados a profesionales</h2>
         <form action={crearAsignacion.bind(null, lang)} className={`${tarjeta} flex flex-wrap items-end gap-4`}>
           <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
@@ -376,7 +475,7 @@ export default async function Admin({
               </option>
               {pacientes.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {nombreDe(p)}
+                  {nombrePac(p.id)}
                 </option>
               ))}
             </select>
@@ -390,37 +489,102 @@ export default async function Admin({
             <p className="text-texto/80">Todavía no hay asignaciones.</p>
           ) : (
             <ul className="flex flex-col gap-3">
-              {asignaciones.map((a) => (
-                <li
-                  key={`${a.profesional_id}-${a.paciente_id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 border-b border-oscuro/10 pb-3"
-                >
-                  <span>
-                    <span className="font-semibold text-oscuro">{nombreDe(porId.get(a.paciente_id))}</span>
-                    <span className="text-texto/80"> con {nombreDe(porId.get(a.profesional_id))}</span>
-                  </span>
-                  <form action={quitarAsignacion.bind(null, lang)}>
-                    <input type="hidden" name="profesional" value={a.profesional_id} />
-                    <input type="hidden" name="paciente" value={a.paciente_id} />
-                    <button type="submit" className="min-h-11 text-sm font-semibold text-azul hover:text-oscuro hover:underline">
-                      Quitar
-                    </button>
-                  </form>
-                </li>
-              ))}
+              {asignaciones.map((a) => {
+                const p = porId.get(a.paciente_id);
+                return (
+                  <li
+                    key={`${a.profesional_id}-${a.paciente_id}`}
+                    className="flex flex-wrap items-center justify-between gap-3 border-b border-oscuro/10 pb-3"
+                  >
+                    <span>
+                      <span className="font-semibold text-oscuro">{nombrePac(a.paciente_id)}</span>
+                      <span className="text-texto/80"> con {nombreDe(porId.get(a.profesional_id))}</span>
+                      <span className="ml-2 rounded-full bg-oscuro/10 px-2 py-0.5 text-xs font-semibold text-oscuro">
+                        {a.alta_en ? "De alta" : p ? ETIQUETA_PACIENTE[estadoPaciente(p, asignaciones)] : "—"}
+                      </span>
+                    </span>
+                    <form action={quitarAsignacion.bind(null, lang)}>
+                      <input type="hidden" name="profesional" value={a.profesional_id} />
+                      <input type="hidden" name="paciente" value={a.paciente_id} />
+                      <button type="submit" className="min-h-11 text-sm font-semibold text-azul hover:text-oscuro hover:underline">
+                        Quitar
+                      </button>
+                    </form>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
       </section>
+      )}
 
-      {/* ---------- Citas ---------- */}
+      {tab === "citas" && (
       <section className="flex flex-col gap-4">
-        <h2 className="text-2xl font-bold text-oscuro">Citas</h2>
-        <p className="text-sm text-texto/80">
-          Crea, edita o elimina la cita de cualquier profesional. Para que un profesional pueda
-          editar una cita suya, el paciente debe estar asignado a él.
-        </p>
-        <form action={crearCitaAdmin.bind(null, lang)} className={`${tarjeta} flex flex-wrap items-end gap-4`}>
+        <h2 className="text-2xl font-bold text-oscuro">Todas las citas</h2>
+        <form method="get" className={`${tarjeta} flex flex-wrap items-end gap-3`}>
+          <input type="hidden" name="tab" value="citas" />
+          <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
+            Profesional
+            <select name="profesional" defaultValue={filtro.profesional ?? ""} className={campo}>
+              <option value="">Todos</option>
+              {profesionales.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {nombreDe(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
+            Paciente
+            <select name="paciente" defaultValue={filtro.paciente ?? ""} className={campo}>
+              <option value="">Todos</option>
+              {opcionesPaciente.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
+            Desde
+            <input type="date" name="desde" defaultValue={desde} className={campo} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
+            Hasta
+            <input type="date" name="hasta" defaultValue={hasta} className={campo} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
+            Estado
+            <select name="estado" defaultValue={filtro.estado ?? ""} className={campo}>
+              <option value="">Todos</option>
+              {ESTADOS_CITA.map((e) => (
+                <option key={e} value={e}>
+                  {ETIQUETA_ESTADO[e]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
+            Pago
+            <select name="pago" defaultValue={filtro.pago ?? ""} className={campo}>
+              <option value="">Todos</option>
+              <option value="pagado">Pagado</option>
+              <option value="pendiente">Pendiente</option>
+            </select>
+          </label>
+          <button type="submit" className={estilosBoton("principal", "py-2")}>
+            Filtrar
+          </button>
+          <Link href={`/${lang}/admin?tab=citas`} className="inline-flex min-h-11 items-center text-sm font-semibold text-azul hover:underline">
+            Quitar filtros
+          </Link>
+        </form>
+
+        <details className={tarjeta}>
+          <summary className="cursor-pointer font-semibold text-azul">Crear una cita</summary>
+          <div className="mt-4">
+        <form action={crearCitaAdmin.bind(null, lang)} className="flex flex-wrap items-end gap-4">
           <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
             Profesional
             <select name="profesional" required defaultValue="" className={campo}>
@@ -442,7 +606,7 @@ export default async function Admin({
               </option>
               {pacientes.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {nombreDe(p)}
+                  {nombrePac(p.id)}
                 </option>
               ))}
             </select>
@@ -467,17 +631,27 @@ export default async function Admin({
           </button>
         </form>
 
+          </div>
+        </details>
+
         <div className={tarjeta}>
+          <p className="mb-3 text-sm text-texto/80">
+            {citas.length} cita(s){citas.length >= 100 ? " (se muestran las 100 más recientes; usa los filtros)" : ""}
+          </p>
           {citas.length === 0 ? (
-            <p className="text-texto/80">Todavía no hay citas.</p>
+            <p className="text-texto/80">No hay citas con esos filtros.</p>
           ) : (
-            <ul className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-3">
               {citas.map((c) => (
-                <li key={c.id} className="flex flex-col gap-3 border-b border-oscuro/10 pb-4">
+                <li key={c.id} className="flex flex-col gap-2 border-b border-oscuro/10 pb-3">
                   <p className="text-texto/80">
-                    <span className="font-semibold text-oscuro">{nombreDe(porId.get(c.paciente_id))}</span> con{" "}
-                    {nombreDe(porId.get(c.profesional_id))}
+                    <span className="font-semibold text-oscuro">{fecha(c.inicio)}</span> · {nombrePac(c.paciente_id)} con{" "}
+                    {nombreDe(porId.get(c.profesional_id))} · {ETIQUETA_ESTADO[c.estado as keyof typeof ETIQUETA_ESTADO] ?? c.estado} · pago {c.pago_estado}
                   </p>
+                  <details>
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-azul hover:underline">
+                      Editar o eliminar
+                    </summary>
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                     <form action={actualizarCitaAdmin.bind(null, lang)} className="flex flex-wrap items-end gap-3">
                       <input type="hidden" name="id" value={c.id} />
@@ -520,12 +694,83 @@ export default async function Admin({
                       </button>
                     </form>
                   </div>
+                  </details>
                 </li>
               ))}
             </ul>
           )}
         </div>
       </section>
+      )}
+
+      {tab === "pagos" && (
+      <section className="flex flex-col gap-4">
+        <h2 className="text-2xl font-bold text-oscuro">Pagos</h2>
+        <nav className="flex flex-wrap gap-2" aria-label="Tipo de pagos">
+          {(["pacientes", "profesionales", "pagar"] as const).map((x) => (
+            <Link
+              key={x}
+              href={`/${lang}/admin?tab=pagos&sub=${x}`}
+              aria-current={subPagos === x ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-semibold ${subPagos === x ? "bg-oscuro text-white" : "border border-oscuro/20 text-oscuro hover:bg-fondo"}`}
+            >
+              {{ pacientes: "Pagos de pacientes", profesionales: "Pagos a profesionales", pagar: "Realizar pago" }[x]}
+            </Link>
+          ))}
+        </nav>
+        {subPagos !== "pacientes" ? (
+          <PagosProfesionales sb={sb} lang={lang} perfiles={perfiles} asignaciones={asignaciones} tz={tz} mes={filtro.mes} comision={filtro.comision} modo={subPagos === "pagar" ? "pagar" : "resumen"} />
+        ) : (
+        <>
+        <SinIdentificar filas={sinIdentificar} pacientes={opcionesPaciente} />
+        <PagosAdmin
+          porVerificar={porVerificar}
+          reembolsos={reembolsos}
+          bancos={bancos}
+          acciones={{
+            confirmar: confirmarTransferencia,
+            rechazar: rechazarTransferencia,
+            ver: verComprobante,
+            reembolsar: reembolsarCita,
+            guardarBanco: guardarDatosBancarios,
+          }}
+        />
+        <div className={tarjeta}>
+          <h3 className="text-lg font-bold text-oscuro">Sesiones disponibles por paciente</h3>
+          <ul className="mt-3 flex flex-col gap-4">
+            {pacientes.map((p) => (
+              <li key={p.id} className="border-b border-oscuro/10 pb-3 last:border-b-0">
+                <p className="mb-2 text-sm text-texto/80">
+                  <span className="font-semibold text-oscuro">{nombrePac(p.id)}</span>: {saldoPorPaciente.get(p.id) ?? 0} sesión(es)
+                </p>
+                <OtorgarSesiones paciente={p.id} alOtorgar={otorgarSesiones} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        </>
+        )}
+      </section>
+      )}
+
+      {tab === "reglas" && (
+      <section className="flex flex-col gap-4">
+        <h2 className="text-2xl font-bold text-oscuro">Reglas provisionales</h2>
+        <p className="text-sm text-texto/80">
+          Esto se programó con un supuesto porque todavía no lo has decidido. Cuando decidas una regla, se ajusta y sale de la lista.
+        </p>
+        <div className={tarjeta}>
+          <ol className="flex list-decimal flex-col gap-3 pl-5">
+            {REGLAS_PROVISIONALES.map((r, n) => (
+              <li key={n} className="text-texto">
+                <span className="mr-2 rounded-full bg-turquesa/20 px-2 py-0.5 text-xs font-bold uppercase text-oscuro">{r.tema}</span>
+                {r.regla}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+      )}
     </main>
   );
 }

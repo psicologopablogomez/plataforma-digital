@@ -164,10 +164,13 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
   const textoError = (r: ResultadoPago) => tp.errores[r.codigo as keyof typeof tp.errores] ?? tp.errores.otro;
   const inicioSemana = semanaColombia().inicioIso;
   const tokensEstaSemana = (pagos ?? []).filter(
-    (p) => p.producto === "token" && ["pendiente", "verificando", "pagado"].includes(p.estado) && p.creado_en >= inicioSemana,
+    (p) => p.producto === "token" &&
+      ["pendiente", "verificando", "pagado"].includes(p.estado) &&
+      p.creado_en >= inicioSemana &&
+      !(p.metodo === "stripe" && p.estado === "pendiente" && new Date(p.creado_en).getTime() < Date.now() - 3600000),
   ).length;
-  const puedeTransferir = moneda !== "USD";
-  const metodoActual = puedeTransferir ? metodo : "tarjeta";
+  const metodoActual = metodo;
+  // Las transferencias en dólares americanos se reciben en la misma cuenta que las de dólares australianos.
   const pais = moneda === "COP" ? "CO" : "AU";
 
   async function comprar(producto: string) {
@@ -250,11 +253,10 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
               className="min-h-11 rounded-lg border border-oscuro/20 bg-white px-3 py-2 text-base font-normal text-texto"
             >
               <option value="tarjeta">{tp.tarjeta}</option>
-              {puedeTransferir && <option value="transferencia">{tp.transferencia}</option>}
+              <option value="transferencia">{tp.transferencia}</option>
             </select>
           </label>
         </div>
-        {!puedeTransferir && <p className="text-sm text-texto/80">{tp.soloTarjetaUsd}</p>}
 
         {aviso && (
           <p role="status" className="rounded-xl bg-turquesa/15 p-3 text-sm font-medium text-oscuro">

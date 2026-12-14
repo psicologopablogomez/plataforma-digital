@@ -12,13 +12,14 @@ import { BotonCampana, PanelAvisos } from "./Avisos";
 import SeccionAgenda from "./SeccionAgenda";
 import SeccionAsistencia from "./SeccionAsistencia";
 import SeccionClave from "./SeccionClave";
+import SeccionDatosPago from "./SeccionDatosPago";
 import SeccionEscucha from "./SeccionEscucha";
 import SeccionHoy from "./SeccionHoy";
 import SeccionPacientes from "./SeccionPacientes";
 import SeccionPerfil from "./SeccionPerfil";
 import { plantilla } from "./estilos";
 
-const SECCIONES = ["hoy", "agenda", "pacientes", "escucha", "asistencia", "perfil", "clave"] as const;
+const SECCIONES = ["hoy", "agenda", "pacientes", "escucha", "asistencia", "datosPago", "perfil", "clave"] as const;
 type Seccion = (typeof SECCIONES)[number];
 
 const PERFIL_VACIO: PerfilPro = {
@@ -183,6 +184,7 @@ export default function PanelPro({
       {seccion === "pacientes" && <SeccionPacientes ctx={ctx} acciones={acciones} />}
       {seccion === "escucha" && <SeccionEscucha ctx={ctx} />}
       {seccion === "asistencia" && <SeccionAsistencia ctx={ctx} />}
+      {seccion === "datosPago" && <SeccionDatosPago ctx={ctx} />}
       {seccion === "perfil" && (
         <SeccionPerfil
           ctx={ctx}

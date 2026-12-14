@@ -15,6 +15,7 @@ type Sesion = {
   currency?: string;
   payment_intent?: string | null;
   metadata?: { pago_id?: string };
+  customer_details?: { email?: string | null } | null;
 };
 
 export async function POST(req: Request) {
@@ -35,7 +36,27 @@ export async function POST(req: Request) {
   }
   const s = evento.data?.object;
   const pagoId = s?.metadata?.pago_id;
-  if (!s || !pagoId || s.payment_status !== "paid") return NextResponse.json({ recibido: true });
+  if (!s || s.payment_status !== "paid") return NextResponse.json({ recibido: true });
+
+  // Pago hecho por un enlace público (no lo creó la plataforma): se guarda para que el superadministrador lo vincule.
+  if (!pagoId) {
+    const moneda = s.currency?.toUpperCase();
+    if (!s.id || !s.amount_total || (moneda !== "COP" && moneda !== "AUD" && moneda !== "USD")) return NextResponse.json({ recibido: true });
+    const { error: e } = await clienteAdmin()
+      .from("pagos_sin_identificar")
+      .upsert(
+        {
+          origen: "stripe",
+          stripe_session_id: s.id,
+          stripe_payment_intent: typeof s.payment_intent === "string" ? s.payment_intent : null,
+          monto: s.amount_total / aUnidadMenor(1),
+          moneda,
+          correo: s.customer_details?.email?.slice(0, 320) ?? null,
+        },
+        { onConflict: "stripe_session_id", ignoreDuplicates: true },
+      );
+    return e ? NextResponse.json({ error: "guardar" }, { status: 500 }) : NextResponse.json({ recibido: true });
+  }
 
   const sb = clienteAdmin();
   const { data: pago } = await sb

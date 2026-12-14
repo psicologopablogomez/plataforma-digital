@@ -20,8 +20,8 @@ async function soloSuperadmin(lang: string) {
   return { sb, ctx, l };
 }
 
-const volver = (l: string, aviso: string, detalle?: string): never =>
-  redirect(`/${l}/admin?aviso=${aviso}${detalle ? `&detalle=${encodeURIComponent(detalle.slice(0, 200))}` : ""}`);
+const volver = (l: string, tab: "usuarios" | "asignaciones" | "citas", aviso: string, detalle?: string): never =>
+  redirect(`/${l}/admin?tab=${tab}&aviso=${aviso}${detalle ? `&detalle=${encodeURIComponent(detalle.slice(0, 200))}` : ""}`);
 
 const texto = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
 const esRol = (v: string): v is Rol => ROLES.includes(v as Rol);
@@ -31,30 +31,30 @@ export async function guardarRoles(lang: string, formData: FormData) {
   const usuario = texto(formData.get("usuario"));
   const principal = texto(formData.get("principal"));
   const adicionales = formData.getAll("adicionales").map(String).filter(esRol);
-  if (!usuario || !esRol(principal)) return volver(l, "error", "Datos incompletos.");
+  if (!usuario || !esRol(principal)) return volver(l, "usuarios", "error", "Datos incompletos.");
   const { error } = await sb.rpc("cambiar_roles", {
     usuario,
     nuevo_principal: principal,
     nuevos_adicionales: adicionales,
   });
-  if (error) return volver(l, "error", error.message);
-  return volver(l, "roles");
+  if (error) return volver(l, "usuarios", "error", error.message);
+  return volver(l, "usuarios", "roles");
 }
 
 export async function eliminarCuenta(lang: string, formData: FormData) {
   const { sb, l } = await soloSuperadmin(lang);
   const usuario = texto(formData.get("usuario"));
-  if (!usuario || formData.get("confirmo") !== "si") return volver(l, "error", "Marca la casilla para confirmar.");
+  if (!usuario || formData.get("confirmo") !== "si") return volver(l, "usuarios", "error", "Marca la casilla para confirmar.");
   const { error } = await sb.rpc("eliminar_usuario", { usuario });
-  if (error) return volver(l, "error", error.message);
-  return volver(l, "eliminada");
+  if (error) return volver(l, "usuarios", "error", error.message);
+  return volver(l, "usuarios", "eliminada");
 }
 
 export async function crearAsignacion(lang: string, formData: FormData) {
   const { sb, l } = await soloSuperadmin(lang);
   const profesional = texto(formData.get("profesional"));
   const paciente = texto(formData.get("paciente"));
-  if (!profesional || !paciente || profesional === paciente) return volver(l, "error", "Elige un profesional y un paciente distintos.");
+  if (!profesional || !paciente || profesional === paciente) return volver(l, "asignaciones", "error", "Elige un profesional y un paciente distintos.");
 
   // Comprueba aquí que cada persona tiene el rol que le toca (la base de datos no lo exige).
   const { data } = await sb
@@ -65,12 +65,12 @@ export async function crearAsignacion(lang: string, formData: FormData) {
     const f = data?.find((p) => p.id === id);
     return f ? [f.rol_principal, ...(f.roles_adicionales ?? [])] : [];
   };
-  if (!roles(profesional).includes("profesional")) return volver(l, "error", "Esa persona no tiene el rol de profesional.");
-  if (!roles(paciente).includes("paciente")) return volver(l, "error", "Esa persona no tiene el rol de paciente.");
+  if (!roles(profesional).includes("profesional")) return volver(l, "asignaciones", "error", "Esa persona no tiene el rol de profesional.");
+  if (!roles(paciente).includes("paciente")) return volver(l, "asignaciones", "error", "Esa persona no tiene el rol de paciente.");
 
   const { error } = await sb.from("asignaciones").insert({ profesional_id: profesional, paciente_id: paciente });
-  if (error) return volver(l, "error", error.code === "23505" ? "Esa asignación ya existe." : error.message);
-  return volver(l, "asignada");
+  if (error) return volver(l, "asignaciones", "error", error.code === "23505" ? "Esa asignación ya existe." : error.message);
+  return volver(l, "asignaciones", "asignada");
 }
 
 export async function quitarAsignacion(lang: string, formData: FormData) {
@@ -82,8 +82,8 @@ export async function quitarAsignacion(lang: string, formData: FormData) {
     .delete()
     .eq("profesional_id", profesional)
     .eq("paciente_id", paciente);
-  if (error) return volver(l, "error", error.message);
-  return volver(l, "desvinculada");
+  if (error) return volver(l, "asignaciones", "error", error.message);
+  return volver(l, "asignaciones", "desvinculada");
 }
 
 // ---------------- Citas ----------------
@@ -99,16 +99,16 @@ export async function crearCitaAdmin(lang: string, formData: FormData) {
   const inicio = texto(formData.get("inicio"));
   const minutos = Number(texto(formData.get("minutos")));
   const estado = texto(formData.get("estado")) || "programada";
-  if (!profesional || !paciente || profesional === paciente) return volver(l, "error", "Elige un profesional y un paciente distintos.");
-  if (!fechaValida(inicio) || !minutosValidos(minutos) || !esEstadoCita(estado)) return volver(l, "error", "Revisa la fecha, la duración y el estado.");
+  if (!profesional || !paciente || profesional === paciente) return volver(l, "citas", "error", "Elige un profesional y un paciente distintos.");
+  if (!fechaValida(inicio) || !minutosValidos(minutos) || !esEstadoCita(estado)) return volver(l, "citas", "error", "Revisa la fecha, la duración y el estado.");
 
   const { data } = await sb.from("perfiles").select("id, rol_principal, roles_adicionales").in("id", [profesional, paciente]);
   const rolesDe = (id: string): string[] => {
     const f = data?.find((p) => p.id === id);
     return f ? [f.rol_principal, ...(f.roles_adicionales ?? [])] : [];
   };
-  if (!rolesDe(profesional).includes("profesional")) return volver(l, "error", "Esa persona no tiene el rol de profesional.");
-  if (!rolesDe(paciente).includes("paciente")) return volver(l, "error", "Esa persona no tiene el rol de paciente.");
+  if (!rolesDe(profesional).includes("profesional")) return volver(l, "citas", "error", "Esa persona no tiene el rol de profesional.");
+  if (!rolesDe(paciente).includes("paciente")) return volver(l, "citas", "error", "Esa persona no tiene el rol de paciente.");
 
   const ini = new Date(inicio);
   const { error } = await sb.from("citas").insert({
@@ -119,8 +119,8 @@ export async function crearCitaAdmin(lang: string, formData: FormData) {
     tipo: "sesion",
     estado,
   });
-  if (error) return volver(l, "error", error.message);
-  return volver(l, "citaCreada");
+  if (error) return volver(l, "citas", "error", error.message);
+  return volver(l, "citas", "citaCreada");
 }
 
 export async function actualizarCitaAdmin(lang: string, formData: FormData) {
@@ -130,7 +130,7 @@ export async function actualizarCitaAdmin(lang: string, formData: FormData) {
   const minutos = Number(texto(formData.get("minutos")));
   const estado = texto(formData.get("estado"));
   if (!id || !fechaValida(inicio) || !minutosValidos(minutos) || !esEstadoCita(estado)) {
-    return volver(l, "error", "Revisa la fecha, la duración y el estado.");
+    return volver(l, "citas", "error", "Revisa la fecha, la duración y el estado.");
   }
   const ini = new Date(inicio);
   const { data, error } = await sb
@@ -138,17 +138,17 @@ export async function actualizarCitaAdmin(lang: string, formData: FormData) {
     .update({ inicio: ini.toISOString(), fin: new Date(ini.getTime() + minutos * 60000).toISOString(), estado })
     .eq("id", id)
     .select("id");
-  if (error || !data?.length) return volver(l, "error", error?.message ?? "No se encontró la cita.");
-  return volver(l, "citaGuardada");
+  if (error || !data?.length) return volver(l, "citas", "error", error?.message ?? "No se encontró la cita.");
+  return volver(l, "citas", "citaGuardada");
 }
 
 export async function eliminarCitaAdmin(lang: string, formData: FormData) {
   const { sb, l } = await soloSuperadmin(lang);
   const id = texto(formData.get("id"));
-  if (!id || formData.get("confirmo") !== "si") return volver(l, "error", "Marca la casilla para confirmar.");
+  if (!id || formData.get("confirmo") !== "si") return volver(l, "citas", "error", "Marca la casilla para confirmar.");
   const { data, error } = await sb.from("citas").delete().eq("id", id).select("id");
-  if (error || !data?.length) return volver(l, "error", error?.message ?? "No se encontró la cita.");
-  return volver(l, "citaEliminada");
+  if (error || !data?.length) return volver(l, "citas", "error", error?.message ?? "No se encontró la cita.");
+  return volver(l, "citas", "citaEliminada");
 }
 
 // ---------------- Cuentas y perfiles ----------------
@@ -160,12 +160,12 @@ export async function editarPerfilAdmin(lang: string, formData: FormData) {
   const { sb, l } = await soloSuperadmin(lang);
   const usuario = texto(formData.get("usuario"));
   const nombre = texto(formData.get("nombre")).trim().slice(0, 120);
-  if (!usuario) return volver(l, "error", "Datos incompletos.");
+  if (!usuario) return volver(l, "usuarios", "error", "Datos incompletos.");
 
   const { data: perfil } = await sb.from("perfiles").select("id, rol_principal, roles_adicionales").eq("id", usuario).maybeSingle();
-  if (!perfil) return volver(l, "error", "Esa persona no tiene perfil.");
+  if (!perfil) return volver(l, "usuarios", "error", "Esa persona no tiene perfil.");
   const { error: e1 } = await sb.from("perfiles").update({ nombre: nombre || null }).eq("id", usuario);
-  if (e1) return volver(l, "error", e1.message);
+  if (e1) return volver(l, "usuarios", "error", e1.message);
 
   const esProfesional = [perfil.rol_principal, ...(perfil.roles_adicionales ?? [])].includes("profesional");
   if (esProfesional && formData.has("edita_opciones")) {
@@ -192,7 +192,7 @@ export async function editarPerfilAdmin(lang: string, formData: FormData) {
       especialidades_otras: ar.propias,
       actualizado_en: new Date().toISOString(),
     });
-    if (e2) return volver(l, "error", e2.message);
+    if (e2) return volver(l, "usuarios", "error", e2.message);
   }
-  return volver(l, "perfilGuardado");
+  return volver(l, "usuarios", "perfilGuardado");
 }

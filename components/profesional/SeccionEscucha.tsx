@@ -6,7 +6,7 @@ import ChatEscucha from "@/components/escucha/ChatEscucha";
 import { useAlertasFin } from "@/components/escucha/usar-alertas-fin";
 import { useRestante } from "@/components/escucha/usar-restante";
 import { finalizarEscucha, responderEscucha, type ResultadoEscucha } from "@/lib/acciones-escucha";
-import { HORAS_DISPONIBILIDAD, MINUTOS_VIGENCIA_SOLICITUD } from "@/lib/escucha/semana";
+import { HORAS_DISPONIBILIDAD, MINUTOS_PARA_ENTRAR, MINUTOS_VIGENCIA_SOLICITUD } from "@/lib/escucha/semana";
 import { enlaceSeguro } from "@/lib/paciente/tipos";
 import type { ContextoPanel } from "@/lib/profesional/tipos";
 import { claveDia, formatoDia, formatoHora } from "@/lib/profesional/zona";
@@ -16,15 +16,17 @@ type Escucha = {
   id: string;
   paciente_id: string;
   modalidad: "chat" | "llamada";
-  estado: "solicitada" | "en_curso" | "finalizada" | "rechazada" | "cancelada" | "expirada";
+  estado: "solicitada" | "aceptada" | "en_curso" | "finalizada" | "rechazada" | "cancelada" | "expirada";
   enlace_meet: string | null;
   creado_en: string;
+  aceptada_en: string | null;
   fin_en: string | null;
 };
 
 function estadoReal(e: Escucha, ahora: number): Escucha["estado"] {
   if (e.estado === "en_curso" && e.fin_en && new Date(e.fin_en).getTime() <= ahora) return "finalizada";
   if (e.estado === "solicitada" && new Date(e.creado_en).getTime() < ahora - MINUTOS_VIGENCIA_SOLICITUD * 60000) return "expirada";
+  if (e.estado === "aceptada" && e.aceptada_en && new Date(e.aceptada_en).getTime() < ahora - MINUTOS_PARA_ENTRAR * 60000) return "expirada";
   return e.estado;
 }
 
@@ -103,7 +105,7 @@ export default function SeccionEscucha({ ctx }: { ctx: ContextoPanel }) {
         sb.from("perfiles_profesionales").select("escucha_hasta, enlace_meet").eq("id", usuario.id).maybeSingle(),
         sb
           .from("escuchas")
-          .select("id, paciente_id, modalidad, estado, enlace_meet, creado_en, fin_en")
+          .select("id, paciente_id, modalidad, estado, enlace_meet, creado_en, aceptada_en, fin_en")
           .eq("profesional_id", usuario.id)
           .order("creado_en", { ascending: false })
           .limit(30),
@@ -154,7 +156,8 @@ export default function SeccionEscucha({ ctx }: { ctx: ContextoPanel }) {
 
   const solicitudes = (escuchas ?? []).filter((e) => estadoReal(e, ahora) === "solicitada");
   const enCurso = (escuchas ?? []).find((e) => estadoReal(e, ahora) === "en_curso");
-  const historial = (escuchas ?? []).filter((e) => !["solicitada", "en_curso"].includes(estadoReal(e, ahora)));
+  const esperandoEntrada = (escuchas ?? []).find((e) => estadoReal(e, ahora) === "aceptada");
+  const historial = (escuchas ?? []).filter((e) => !["solicitada", "aceptada", "en_curso"].includes(estadoReal(e, ahora)));
 
   return (
     <div className="flex flex-col gap-4">
@@ -181,6 +184,17 @@ export default function SeccionEscucha({ ctx }: { ctx: ContextoPanel }) {
           </p>
         )}
       </section>
+
+      {esperandoEntrada && (
+        <section role="status" className={tarjeta + " flex flex-col gap-3"}>
+          <p className="font-semibold text-oscuro">{plantilla(te.esperandoEntrada, { paciente: nombreDe(esperandoEntrada.paciente_id), min: MINUTOS_PARA_ENTRAR })}</p>
+          <div>
+            <button type="button" onClick={() => responder(esperandoEntrada.id, false)} className={botonChico}>
+              {te.cancelarAceptada}
+            </button>
+          </div>
+        </section>
+      )}
 
       {enCurso && <Sesion e={enCurso} nombre={nombreDe(enCurso.paciente_id)} ctx={ctx} alCambiar={recargar} />}
 

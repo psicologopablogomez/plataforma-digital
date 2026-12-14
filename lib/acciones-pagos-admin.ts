@@ -97,3 +97,33 @@ export async function guardarDatosBancarios(pais: string, texto: string): Promis
     .upsert({ pais, texto: limpio, actualizado_en: new Date().toISOString() });
   return error ? { codigo: "otro", detalle: error.message } : { codigo: "ok" };
 }
+
+// ---------------- Pagos sin identificar ----------------
+export async function registrarPagoManual(monto: number, moneda: string, nota: string): Promise<ResultadoAdminPago> {
+  if (!(await soloSuperadmin())) return { codigo: "sinPermiso" };
+  if (!Number.isFinite(monto) || monto <= 0 || monto > 99999999 || !["COP", "AUD", "USD"].includes(moneda)) return { codigo: "invalido" };
+  const { error } = await clienteAdmin()
+    .from("pagos_sin_identificar")
+    .insert({ origen: "manual", monto, moneda, nota: nota.trim().slice(0, 300) || null });
+  return error ? { codigo: "otro", detalle: error.message } : { codigo: "ok" };
+}
+
+export async function vincularPago(id: string, paciente: string, producto: string): Promise<ResultadoAdminPago> {
+  const ctx = await soloSuperadmin();
+  if (!ctx) return { codigo: "sinPermiso" };
+  const { data, error } = await clienteAdmin().rpc("vincular_pago", { p_id: id, p_paciente: paciente, p_producto: producto, p_por: ctx.id });
+  if (error) return { codigo: "otro", detalle: error.message };
+  return data ? { codigo: "ok" } : { codigo: "noEncontrado" };
+}
+
+export async function descartarPago(id: string): Promise<ResultadoAdminPago> {
+  const ctx = await soloSuperadmin();
+  if (!ctx) return { codigo: "sinPermiso" };
+  const { data } = await clienteAdmin()
+    .from("pagos_sin_identificar")
+    .update({ estado: "descartado", resuelto_por: ctx.id, resuelto_en: new Date().toISOString() })
+    .eq("id", id)
+    .eq("estado", "pendiente")
+    .select("id");
+  return data?.length ? { codigo: "ok" } : { codigo: "noEncontrado" };
+}

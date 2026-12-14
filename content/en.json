@@ -830,7 +830,8 @@
         "asistencia": "Attendance",
         "perfil": "My profile",
         "clave": "Change password",
-        "escucha": "Brief listening"
+        "escucha": "Brief listening",
+        "datosPago": "Payment details"
       },
       "estados": {
         "programada": "Scheduled",
@@ -1088,14 +1089,17 @@
           "finalizada": "Finished",
           "rechazada": "Declined",
           "cancelada": "Cancelled",
-          "expirada": "Expired"
+          "expirada": "Expired",
+          "aceptada": "Accepted"
         },
         "modalidades": {
           "chat": "chat",
           "llamada": "call"
         },
         "ultimoMinuto": "Less than 1 minute left.",
-        "notaLlamada": "Meet does not hang up by itself: keep this tab open and you will hear one tone when 1 minute is left and three when time is up. Then end the call."
+        "notaLlamada": "Meet does not hang up by itself: keep this tab open and you will hear one tone when 1 minute is left and three when time is up. Then end the call.",
+        "esperandoEntrada": "You accepted. Waiting for {paciente} to join ({min} minutes maximum).",
+        "cancelarAceptada": "Cancel"
       },
       "materiales": {
         "tituloSeccion": "Materials and tests",
@@ -1179,6 +1183,31 @@
             ]
           }
         }
+      },
+      "datosPago": {
+        "titulo": "Details for your monthly payment",
+        "intro": "At the end of each month you are paid into this account. Only you and the super administrator can see it.",
+        "pais": "Account country",
+        "paises": {
+          "CO": "Colombia",
+          "AU": "Australia",
+          "OTRO": "Other country"
+        },
+        "campos": {
+          "titular": "Account holder",
+          "banco": "Bank",
+          "tipo_cuenta": "Account type (savings, checking)",
+          "numero": "Account number",
+          "codigo": "BSB or SWIFT (if applicable)",
+          "documento": "Holder ID number (Colombia)"
+        },
+        "guardar": "Save details",
+        "guardado": "Details saved.",
+        "faltan": "Write at least holder, bank and account number.",
+        "error": "We couldn't complete the action. Try again.",
+        "recibidos": "Payments received",
+        "sinPagos": "No payments recorded yet.",
+        "pagadoEl": "paid on {fecha}"
       }
     },
     "panelPaciente": {
@@ -1324,6 +1353,7 @@
           "reembolso_pagado": "Your refund was processed.",
           "token_confirmado": "Your payment was confirmed: you now have 1 brief listening token.",
           "material_asignado": "Your professional assigned you a material or test.",
+          "escucha_aceptada": "Your professional accepted your brief listening session. Join now.",
           "otro": "You have a new notification."
         }
       },
@@ -1382,7 +1412,6 @@
         "pagarTarjeta": "Pay by card",
         "pagarTransferencia": "Pay by bank transfer",
         "redirigiendo": "Opening secure payment…",
-        "soloTarjetaUsd": "For US dollars only card payment is available.",
         "transferenciaTitulo": "Transfers to complete",
         "transferenciaIntro": "Transfer exactly {monto} and write this reference in the description: {ref}.",
         "datosBancarios": "Bank details",
@@ -1489,14 +1518,18 @@
           "finalizada": "Finished",
           "rechazada": "Declined",
           "cancelada": "Cancelled",
-          "expirada": "Expired"
+          "expirada": "Expired",
+          "aceptada": "Accepted"
         },
         "modalidades": {
           "chat": "Chat",
           "llamada": "Call"
         },
         "ultimoMinuto": "Less than 1 minute left.",
-        "notaLlamada": "Meet does not hang up by itself: keep this tab open and you will hear one tone when 1 minute is left and three when time is up. Then end the call."
+        "notaLlamada": "Meet does not hang up by itself: keep this tab open and you will hear one tone when 1 minute is left and three when time is up. Then end the call.",
+        "aceptada": "{profesional} accepted your session.",
+        "aceptadaAyuda": "You have {min} minutes to join. The 10 minutes start when you join, and only then is your token used.",
+        "entrar": "Join the session"
       },
       "recursos": {
         "cargando": "Loading…",

@@ -830,7 +830,8 @@
         "asistencia": "Asistencia",
         "perfil": "Mi perfil",
         "clave": "Cambiar contraseña",
-        "escucha": "Escucha breve"
+        "escucha": "Escucha breve",
+        "datosPago": "Datos de pago"
       },
       "estados": {
         "programada": "Programada",
@@ -1088,14 +1089,17 @@
           "finalizada": "Finalizada",
           "rechazada": "Rechazada",
           "cancelada": "Cancelada",
-          "expirada": "Vencida"
+          "expirada": "Vencida",
+          "aceptada": "Aceptada"
         },
         "modalidades": {
           "chat": "chat",
           "llamada": "llamada"
         },
         "ultimoMinuto": "Queda menos de 1 minuto.",
-        "notaLlamada": "Meet no se corta solo: deja esta pestaña abierta y escucharás un tono cuando falte 1 minuto y tres al terminar. Entonces cierren la llamada."
+        "notaLlamada": "Meet no se corta solo: deja esta pestaña abierta y escucharás un tono cuando falte 1 minuto y tres al terminar. Entonces cierren la llamada.",
+        "esperandoEntrada": "Aceptaste. Esperando que {paciente} entre (máximo {min} minutos).",
+        "cancelarAceptada": "Cancelar"
       },
       "materiales": {
         "tituloSeccion": "Materiales y tests",
@@ -1179,6 +1183,31 @@
             ]
           }
         }
+      },
+      "datosPago": {
+        "titulo": "Datos para tu pago mensual",
+        "intro": "Al finalizar cada mes se te paga a esta cuenta. Solo tú y el superadministrador pueden verla.",
+        "pais": "País de la cuenta",
+        "paises": {
+          "CO": "Colombia",
+          "AU": "Australia",
+          "OTRO": "Otro país"
+        },
+        "campos": {
+          "titular": "Titular de la cuenta",
+          "banco": "Banco",
+          "tipo_cuenta": "Tipo de cuenta (ahorros, corriente)",
+          "numero": "Número de cuenta",
+          "codigo": "BSB o SWIFT (si aplica)",
+          "documento": "Documento del titular (Colombia)"
+        },
+        "guardar": "Guardar datos",
+        "guardado": "Datos guardados.",
+        "faltan": "Escribe al menos titular, banco y número de cuenta.",
+        "error": "No pudimos completar la acción. Inténtalo de nuevo.",
+        "recibidos": "Pagos recibidos",
+        "sinPagos": "Todavía no hay pagos registrados.",
+        "pagadoEl": "pagado el {fecha}"
       }
     },
     "panelPaciente": {
@@ -1324,6 +1353,7 @@
           "reembolso_pagado": "Tu reembolso fue procesado.",
           "token_confirmado": "Tu pago fue confirmado: ya tienes 1 token de escucha breve.",
           "material_asignado": "Tu profesional te asignó un material o test.",
+          "escucha_aceptada": "Tu profesional aceptó tu escucha breve. Entra ahora.",
           "otro": "Tienes un aviso nuevo."
         }
       },
@@ -1382,7 +1412,6 @@
         "pagarTarjeta": "Pagar con tarjeta",
         "pagarTransferencia": "Pagar por transferencia",
         "redirigiendo": "Abriendo el pago seguro…",
-        "soloTarjetaUsd": "Para dólares estadounidenses solo está disponible el pago con tarjeta.",
         "transferenciaTitulo": "Transferencias por completar",
         "transferenciaIntro": "Transfiere exactamente {monto} y escribe esta referencia en el concepto: {ref}.",
         "datosBancarios": "Datos bancarios",
@@ -1489,14 +1518,18 @@
           "finalizada": "Finalizada",
           "rechazada": "Rechazada",
           "cancelada": "Cancelada",
-          "expirada": "Vencida"
+          "expirada": "Vencida",
+          "aceptada": "Aceptada"
         },
         "modalidades": {
           "chat": "Chat",
           "llamada": "Llamada"
         },
         "ultimoMinuto": "Queda menos de 1 minuto.",
-        "notaLlamada": "Meet no se corta solo: deja esta pestaña abierta y escucharás un tono cuando falte 1 minuto y tres al terminar. Entonces cierren la llamada."
+        "notaLlamada": "Meet no se corta solo: deja esta pestaña abierta y escucharás un tono cuando falte 1 minuto y tres al terminar. Entonces cierren la llamada.",
+        "aceptada": "{profesional} aceptó tu escucha.",
+        "aceptadaAyuda": "Tienes {min} minutos para entrar. Los 10 minutos empiezan cuando entres, y solo entonces se usa tu token.",
+        "entrar": "Entrar a la escucha"
       },
       "recursos": {
         "cargando": "Cargando…",
