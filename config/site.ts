@@ -21,35 +21,10 @@ export const site = {
     },
   },
 
-  // Espacios de escucha breve para miembros
-  tokens: { perWeek: 1, minutes: 10, extraPrice: "[[POR DEFINIR]]" },
-
-  // Enlaces de la Fase 1: agenda (Cal.com), pagos (Stripe) y redes
+  // Enlaces: escucha gratuita (Cal.com) y redes. La primera cita y los pagos ya no usan enlaces
+  // públicos: se reservan y se pagan dentro de Mi espacio.
   links: {
     agendaEscucha: "https://cal.com/senderomente/escucha-gratuita", // escucha gratuita, 10 min
-    agendaPrimera: "https://cal.com/senderomente/primera-cita", // primera cita, 50 min
-    // Las dos citas de MIEMBROS (sesión de membresía y espacio de escucha) ya existen
-    // en Cal.com, pero NO se conectan al sitio hasta que Mi espacio exija inicio de
-    // sesión (Fase 2): si no, cualquiera podría reservarlas sin ser miembro.
-    agendaMiembro: "[[POR DEFINIR]]", // sesiones de membresía
-    agendaEscuchaMiembros: "[[POR DEFINIR]]", // escucha breve (solo miembros)
-    // Enlaces de pago de PRUEBA (modo sandbox: no cobran dinero real). Antes de abrir
-    // el sitio a pacientes reales se reemplazan por los enlaces reales.
-    stripePrimera: {
-      CO: "https://buy.stripe.com/test_3cI9AS9nla673ov8AU4Ja02", // COP 100.000
-      AU: "https://buy.stripe.com/test_cNi5kC5756TV5wD7wQ4Ja00", // AUD 45
-      OTROS: "https://buy.stripe.com/test_eVq14m431fqr4sz3gA4Ja01", // USD 25
-    },
-    stripeMember4: {
-      CO: "[[POR DEFINIR]]",
-      AU: "[[POR DEFINIR]]",
-      OTROS: "[[POR DEFINIR]]",
-    },
-    stripeMember8: {
-      CO: "[[POR DEFINIR]]",
-      AU: "[[POR DEFINIR]]",
-      OTROS: "[[POR DEFINIR]]",
-    },
     facebook: "https://www.facebook.com/people/Senderomente/61596785103836/",
     instagram: "https://www.instagram.com/senderomente/",
     tiktok: "[[POR DEFINIR]]",

@@ -4,7 +4,6 @@ import { RUTA_DE_ROL, obtenerContexto, vistaActiva } from "@/lib/auth";
 import { cerrarSesion } from "@/lib/acciones";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { tituloPagina } from "@/lib/metadata";
-import { listaPaises } from "@/lib/paises";
 import FormularioIngreso from "@/components/FormularioIngreso";
 import { estilosBoton } from "@/components/Button";
 
@@ -63,13 +62,7 @@ export default async function Ingresar({ params }: { params: Promise<{ lang: str
       <h1 className="mb-8 text-center font-editorial text-3xl text-oscuro sm:text-5xl">
         {t.miEspacio.titulo}
       </h1>
-      <FormularioIngreso
-        lang={lang}
-        t={t.miEspacio}
-        etapas={t.marca.etapas}
-        paises={listaPaises(lang)}
-        idiomas={t.agenda.form.idiomas}
-      />
+      <FormularioIngreso lang={lang} t={t.miEspacio} />
     </main>
   );
 }

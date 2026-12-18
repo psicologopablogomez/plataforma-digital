@@ -3,7 +3,8 @@
 import { obtenerContexto, type Contexto } from "@/lib/auth";
 import { origenDelSitio } from "@/lib/invitaciones";
 import { MAX_TOKENS_COMPRADOS_POR_SEMANA, semanaColombia } from "@/lib/escucha/semana";
-import { cotizar, esMoneda, esProducto } from "@/lib/pagos/precios";
+import { convertir, cotizar, esMoneda, esProducto, type Producto } from "@/lib/pagos/precios";
+import { obtenerTasas } from "@/lib/pagos/tasas";
 import { crearCheckout, stripeConfigurado } from "@/lib/stripe";
 import { clienteAdmin } from "@/lib/supabase/admin";
 
@@ -51,7 +52,8 @@ async function llegoAlLimiteDeTokens(paciente: string) {
 async function crearRegistro(ctx: Contexto, producto: string, moneda: string, metodo: "stripe" | "transferencia") {
   if (!esProducto(producto) || !esMoneda(moneda)) return null;
   if (producto === "token" && (await llegoAlLimiteDeTokens(ctx.id))) return { limiteTokens: true as const };
-  const c = cotizar(producto, moneda);
+  // El precio se calcula en pesos y se convierte con la tasa de cambio automática del momento.
+  const c = cotizar(producto, moneda, (await obtenerTasas()).tasas);
   const { data, error } = await clienteAdmin()
     .from("pagos")
     .insert({
@@ -69,14 +71,57 @@ async function crearRegistro(ctx: Contexto, producto: string, moneda: string, me
   return error || !data ? { error: error?.message ?? "No se pudo crear el pago." } : { id: data.id as string, referencia: data.referencia as string, cotizacion: c };
 }
 
+// Un servicio adicional del profesional se pide como "servicio-<posición en su lista>". El precio sale de
+// SU lista (en la moneda de su perfil) y se convierte a la moneda del paciente con la tasa del momento.
+const SERVICIO = /^servicio-(\d{1,2})$/;
+
+async function crearRegistroServicio(ctx: Contexto, indice: number, moneda: string, metodo: "stripe" | "transferencia") {
+  if (!esMoneda(moneda)) return null;
+  const sb = clienteAdmin();
+  const { data: asig } = await sb.from("asignaciones").select("profesional_id").eq("paciente_id", ctx.id).is("alta_en", null);
+  const proId = asig?.[0]?.profesional_id as string | undefined;
+  if (!proId) return null;
+  const { data: pp } = await sb.from("perfiles_profesionales").select("servicios, moneda").eq("id", proId).maybeSingle();
+  const lista = Array.isArray(pp?.servicios) ? (pp.servicios as { nombre?: unknown; duracion?: unknown; precio?: unknown }[]) : [];
+  const s = lista[indice];
+  const monedaPerfil = pp?.moneda;
+  if (!s || typeof s.nombre !== "string" || !s.nombre.trim() || typeof s.precio !== "number" || !(s.precio > 0) || !esMoneda(monedaPerfil)) return null;
+  const duracion = Number(s.duracion);
+  if (!Number.isInteger(duracion) || duracion < 5 || duracion > 480) return null;
+  const total = convertir(s.precio, monedaPerfil, moneda, (await obtenerTasas()).tasas);
+  if (!(total > 0)) return null;
+  const nombre = s.nombre.trim().slice(0, 80);
+  const { data, error } = await sb
+    .from("pagos")
+    .insert({
+      paciente_id: ctx.id,
+      producto: "servicio",
+      sesiones: 1,
+      moneda,
+      monto_original: total,
+      descuento_pct: 0,
+      monto_total: total,
+      metodo,
+      servicio_profesional_id: proId,
+      servicio_nombre: nombre,
+      servicio_duracion: duracion,
+    })
+    .select("id, referencia")
+    .single();
+  return error || !data
+    ? { error: error?.message ?? "No se pudo crear el pago." }
+    : { id: data.id as string, referencia: data.referencia as string, cotizacion: { total }, nombreServicio: nombre };
+}
+
 export async function iniciarPagoTarjeta(producto: string, moneda: string, lang: string): Promise<ResultadoPago> {
   const ctx = await llamante();
   if (!ctx) return { codigo: "sinPermiso" };
-  if (!esProducto(producto) || !esMoneda(moneda)) return { codigo: "invalido" };
+  const servicio = SERVICIO.exec(producto);
+  if ((!servicio && !esProducto(producto)) || !esMoneda(moneda)) return { codigo: "invalido" };
   if (!stripeConfigurado()) return { codigo: "noConfigurado" };
   if (await demasiadosPendientes(ctx.id)) return { codigo: "limite" };
 
-  const reg = await crearRegistro(ctx, producto, moneda, "stripe");
+  const reg = servicio ? await crearRegistroServicio(ctx, Number(servicio[1]), moneda, "stripe") : await crearRegistro(ctx, producto, moneda, "stripe");
   if (!reg) return { codigo: "invalido" };
   if ("limiteTokens" in reg) return { codigo: "limiteTokens" };
   if ("error" in reg) return { codigo: "otro", detalle: reg.error };
@@ -92,7 +137,7 @@ export async function iniciarPagoTarjeta(producto: string, moneda: string, lang:
   const r = await crearCheckout({
     pagoId: reg.id,
     correo: ctx.correo,
-    nombreProducto: `Senderomente · ${nombres[producto]}`,
+    nombreProducto: `Senderomente · ${"nombreServicio" in reg ? reg.nombreServicio : nombres[producto as Producto]}`,
     moneda,
     monto: reg.cotizacion.total,
     exitoUrl: `${origen}/${en ? "en" : "es"}/mi-espacio?pago=ok`,
@@ -109,9 +154,10 @@ export async function iniciarPagoTarjeta(producto: string, moneda: string, lang:
 export async function iniciarTransferencia(producto: string, moneda: string): Promise<ResultadoPago> {
   const ctx = await llamante();
   if (!ctx) return { codigo: "sinPermiso" };
-  if (!esProducto(producto) || !esMoneda(moneda)) return { codigo: "invalido" };
+  const servicio = SERVICIO.exec(producto);
+  if ((!servicio && !esProducto(producto)) || !esMoneda(moneda)) return { codigo: "invalido" };
   if (await demasiadosPendientes(ctx.id)) return { codigo: "limite" };
-  const reg = await crearRegistro(ctx, producto, moneda, "transferencia");
+  const reg = servicio ? await crearRegistroServicio(ctx, Number(servicio[1]), moneda, "transferencia") : await crearRegistro(ctx, producto, moneda, "transferencia");
   if (!reg) return { codigo: "invalido" };
   if ("limiteTokens" in reg) return { codigo: "limiteTokens" };
   if ("error" in reg) return { codigo: "otro", detalle: reg.error };

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDictionary, isLocale } from "@/lib/i18n";
+import { getDictionary, hayEvento, isLocale } from "@/lib/i18n";
+import { fotoExiste } from "@/lib/fotos";
+import { recursos } from "@/config/recursos";
 import Foto from "@/components/Foto";
 import HeroFondo from "@/components/HeroFondo";
 import Button from "@/components/Button";
 import AbrirTestButton from "@/components/AbrirTestButton";
 import AbrirTestEnlace from "@/components/AbrirTestEnlace";
-import Relleno from "@/components/Relleno";
 import Seccion from "@/components/Seccion";
 import ProfessionalCard from "@/components/ProfessionalCard";
 import { profesionales } from "@/config/profesionales";
@@ -35,6 +36,8 @@ export default async function Home({
   const t = getDictionary(lang);
   const i = t.inicio;
   const base = `/${lang}`;
+  // Las guías se muestran solo cuando su PDF ya está subido.
+  const hayGuias = recursos.some((r) => r.tipo === "guia" && r.archivo && fotoExiste(r.archivo));
   // Las 4 preguntas más importantes, tomadas de la lista completa (content "faq.items"):
   // solo para problemas graves, cómo son las sesiones, primera cita y urgencias.
   const faqDestacadas = [0, 1, 3, 11].map((n) => t.faq.items[n]);
@@ -190,7 +193,7 @@ export default async function Home({
       {/* 7. Recursos gratuitos */}
       <Seccion titulo={i.recursos.titulo} fondo="suave">
         <ul className="grid gap-4 md:grid-cols-3">
-          {i.recursos.items.map((item, n) => (
+          {i.recursos.items.map((item, n) => (n === 0 || hayGuias) && (
             <li
               key={item.titulo}
               className="flex flex-col gap-3 rounded-2xl bg-white p-6 shadow-sm"
@@ -214,33 +217,33 @@ export default async function Home({
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-center text-sm">
-          <Relleno texto={i.recursos.pendiente} />
-        </p>
         <div className="mt-6 text-center">
           <Button href={`${base}/recursos`}>{i.recursos.todos}</Button>
         </div>
       </Seccion>
 
       {/* 8. Próximo evento (sin ventana emergente) */}
-      <Seccion titulo={i.evento.titulo}>
-        <div className="mx-auto flex max-w-3xl flex-col gap-4 rounded-2xl bg-gradient-to-br from-oscuro to-azul p-8 text-white">
-          <h3 className="font-editorial text-2xl">{i.evento.nombre}</h3>
-          <p className="opacity-90">{i.evento.texto}</p>
-          <p className="text-sm">
-            <span className="font-semibold">{i.evento.etiquetaFecha}:</span>{" "}
-            <Relleno texto={i.evento.fecha} />
-            {" · "}
-            <span className="font-semibold">{i.evento.etiquetaCosto}:</span>{" "}
-            {i.evento.costo}
-          </p>
-          <div>
-            <Button href={`${base}/eventos`} variante="acento">
-              {i.evento.boton}
-            </Button>
+      {hayEvento(t) && (
+        <Seccion titulo={i.evento.titulo}>
+          <div className="mx-auto flex max-w-3xl flex-col gap-4 rounded-2xl bg-gradient-to-br from-oscuro to-azul p-8 text-white">
+            <h3 className="font-editorial text-2xl">{i.evento.nombre}</h3>
+            <p className="opacity-90">{i.evento.texto}</p>
+            <p className="text-sm">
+              <span className="font-semibold">{i.evento.etiquetaFecha}:</span>{" "}
+              {i.evento.fecha}
+              {" · "}
+              <span className="font-semibold">{i.evento.etiquetaCosto}:</span>{" "}
+              {i.evento.costo}
+            </p>
+            <div>
+              <Button href={`${base}/eventos`} variante="acento">
+                {i.evento.boton}
+              </Button>
+            </div>
           </div>
-        </div>
-      </Seccion>
+        </Seccion>
+
+      )}
 
       {/* 9. Preguntas frecuentes (las 4 más importantes) */}
       <Seccion titulo={i.faq.titulo} fondo="suave">

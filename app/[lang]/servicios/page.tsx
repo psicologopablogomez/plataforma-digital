@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { site } from "@/config/site";
-import { getDictionary, isLocale } from "@/lib/i18n";
+import { getDictionary, hayEvento, isLocale } from "@/lib/i18n";
 import { tituloPagina } from "@/lib/metadata";
 import { whatsappHref } from "@/lib/whatsapp";
 import Button, { estilosBoton } from "@/components/Button";
@@ -8,6 +8,8 @@ import Foto from "@/components/Foto";
 import Relleno from "@/components/Relleno";
 import Seccion from "@/components/Seccion";
 import Tarifas from "@/components/Tarifas";
+import { desdeCOP } from "@/lib/pagos/precios";
+import { obtenerTasas } from "@/lib/pagos/tasas";
 
 // Orden de los 4 tipos de terapia (también son los anclajes: /servicios#pareja).
 const ids = ["individual", "pareja", "familiar", "migrantes"];
@@ -25,6 +27,16 @@ export default async function Servicios({
   if (!isLocale(lang)) notFound();
   const t = getDictionary(lang);
   const s = t.servicios;
+  // Las tarifas se definen en pesos; las de Australia y otros países se calculan con la tasa automática.
+  const { tasas } = await obtenerTasas();
+  const co = site.prices.CO;
+  const enMoneda = (moneda: "AUD" | "USD") => ({
+    currency: moneda,
+    first: desdeCOP(co.first, moneda, tasas),
+    member4: desdeCOP(co.member4, moneda, tasas),
+    member8: desdeCOP(co.member8, moneda, tasas),
+  });
+  const precios = { CO: co, AU: enMoneda("AUD"), OTROS: enMoneda("USD") };
   const base = `/${lang}`;
   const wa = whatsappHref(t.whatsapp.mensaje);
 
@@ -110,7 +122,7 @@ export default async function Servicios({
           </h2>
           <Tarifas
             lang={lang}
-            precios={site.prices}
+            precios={precios}
             t={s.tarifas}
             inicial={lang === "en" ? "AU" : "CO"}
           />
@@ -131,9 +143,11 @@ export default async function Servicios({
       <Seccion titulo={s.talleres.titulo} fondo="suave" ancho="max-w-3xl">
         <div className="flex flex-col items-center gap-5 text-center">
           <p className="text-lg text-texto/80">{s.talleres.texto}</p>
-          <Button href={`${base}/eventos`} variante="contorno">
-            {s.talleres.boton}
-          </Button>
+          {hayEvento(t) && (
+            <Button href={`${base}/eventos`} variante="contorno">
+              {s.talleres.boton}
+            </Button>
+          )}
         </div>
       </Seccion>
 

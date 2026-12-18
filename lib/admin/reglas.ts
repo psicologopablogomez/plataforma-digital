@@ -1,10 +1,10 @@
 import { MAX_TOKENS_COMPRADOS_POR_SEMANA, MINUTOS_ESCUCHA, MINUTOS_PARA_ENTRAR, MINUTOS_VIGENCIA_SOLICITUD, HORAS_DISPONIBILIDAD } from "@/lib/escucha/semana";
-import { PRECIO_TOKEN } from "@/lib/pagos/precios";
+import { PRECIO_TOKEN_COP } from "@/lib/pagos/precios";
 
 // Reglas que se programaron con un supuesto, porque todavía no las ha decidido el superadministrador.
 // Cuando se decida una, se ajusta el código y se quita de esta lista.
 export const REGLAS_PROVISIONALES: { tema: string; regla: string }[] = [
-  { tema: "Escucha breve", regla: `El token extra cuesta AUD ${PRECIO_TOKEN.AUD} o USD ${PRECIO_TOKEN.USD} (el de pesos, COP ${PRECIO_TOKEN.COP}, sí está decidido). No se actualiza con la tasa de cambio.` },
+  { tema: "Escucha breve", regla: `Todos los precios se definen en pesos (el token extra cuesta COP ${PRECIO_TOKEN_COP}). En AUD y USD se calculan con una tasa de cambio automática (ExchangeRate-API, diaria); si la fuente falla se usa una tasa de respaldo fija. Cada pago queda registrado en la moneda y el monto en que se cobró.` },
   { tema: "Escucha breve", regla: "La semana de los tokens empieza el lunes en hora de Colombia, también para pacientes en otros países." },
   { tema: "Escucha breve", regla: `Una solicitud sin respuesta vence a los ${MINUTOS_VIGENCIA_SOLICITUD} minutos. Si el profesional acepta, el paciente tiene ${MINUTOS_PARA_ENTRAR} minutos para entrar.` },
   { tema: "Escucha breve", regla: `"Estoy disponible" se apaga solo a las ${HORAS_DISPONIBILIDAD} horas.` },

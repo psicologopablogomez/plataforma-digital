@@ -170,7 +170,7 @@ export default function SeccionPerfil({
     const nuevo: PerfilPro = {
       foto_ruta: fotoRuta,
       presentacion: presentacion.trim().slice(0, 1500),
-      servicios: serviciosLimpios,
+      servicios: perfil.servicios,
       zona_horaria: zona,
       idiomas,
       moneda,
@@ -182,9 +182,12 @@ export default function SeccionPerfil({
       especialidades_otras: ar.propias,
     };
     const a = await sb.from("perfiles").update({ nombre: nombre.trim() || null }).eq("id", usuario.id);
+    // Los servicios no se envían: se agregan solo al aprobar una propuesta (y así no se pisan).
+    const { servicios: _omitidos, ...sinServicios } = nuevo;
+    void _omitidos;
     const b = await sb.from("perfiles_profesionales").upsert({
       id: usuario.id,
-      ...nuevo,
+      ...sinServicios,
       actualizado_en: new Date().toISOString(),
     });
     if (a.error || b.error) {
@@ -274,63 +277,6 @@ export default function SeccionPerfil({
             {tp.presentacionAyuda} ({presentacion.length}/1500)
           </span>
         </label>
-      </div>
-
-      <div className={tarjeta + " flex flex-col gap-4"}>
-        <h3 className="text-lg font-bold text-oscuro">{tp.servicios}</h3>
-        <p className="text-sm text-texto/80">{tp.serviciosAyuda}</p>
-        <ul className="flex flex-col gap-3">
-          {servicios.map((s, i) => (
-            <li key={i} className="grid gap-3 rounded-xl bg-fondo p-3 sm:grid-cols-[1fr_8rem_8rem_auto] sm:items-end">
-              <label className={etiqueta}>
-                {tp.servicioNombre}
-                <input
-                  type="text"
-                  maxLength={80}
-                  value={s.nombre}
-                  onChange={(e) => setServicios((l) => l.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)))}
-                  className={campo}
-                />
-              </label>
-              <label className={etiqueta}>
-                {tp.servicioDuracion}
-                <input
-                  type="number"
-                  min={5}
-                  max={480}
-                  step={5}
-                  value={s.duracion}
-                  onChange={(e) => setServicios((l) => l.map((x, j) => (j === i ? { ...x, duracion: e.target.value } : x)))}
-                  className={campo}
-                />
-              </label>
-              <label className={etiqueta}>
-                {tp.servicioPrecio} ({moneda})
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={s.precio}
-                  onChange={(e) => setServicios((l) => l.map((x, j) => (j === i ? { ...x, precio: e.target.value } : x)))}
-                  className={campo}
-                />
-              </label>
-              <button type="button" onClick={() => setServicios((l) => l.filter((_, j) => j !== i))} className={botonChico}>
-                {tp.quitarServicio}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {servicios.length < 20 && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setServicios((l) => [...l, { nombre: "", duracion: "50", precio: "" }])}
-              className={botonChico}
-            >
-              {tp.agregarServicio}
-            </button>
-          </div>
-        )}
       </div>
 
       <div className={tarjeta + " flex flex-col gap-6"}>

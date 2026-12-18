@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { site } from "@/config/site";
-import type { Dictionary, Locale } from "@/lib/i18n";
+import { hayEvento, type Dictionary, type Locale } from "@/lib/i18n";
 import type { Pais } from "@/lib/paises";
 import CrisisButton from "./CrisisButton";
 import LanguageSwitch from "./LanguageSwitch";
@@ -25,7 +25,7 @@ export default function Header({
     { href: `/${lang}/nosotros`, texto: t.nav.nosotros },
     { href: `/${lang}/servicios`, texto: t.nav.servicios },
     { href: `/${lang}/recursos`, texto: t.nav.recursos },
-    { href: `/${lang}/eventos`, texto: t.nav.eventos },
+    ...(hayEvento(t) ? [{ href: `/${lang}/eventos`, texto: t.nav.eventos }] : []),
     { href: `/${lang}/preguntas-frecuentes`, texto: t.nav.preguntas },
     { href: `/${lang}/contacto`, texto: t.nav.contacto },
   ];

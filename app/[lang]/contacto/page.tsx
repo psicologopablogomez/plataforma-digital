@@ -1,12 +1,11 @@
 import { notFound } from "next/navigation";
 import { site } from "@/config/site";
-import { getDictionary, isLocale } from "@/lib/i18n";
+import { getDictionary, isLocale, isPlaceholder } from "@/lib/i18n";
 import { tituloPagina } from "@/lib/metadata";
 import { whatsappHref } from "@/lib/whatsapp";
 import { estilosBoton } from "@/components/Button";
 import { Correo, NumeroWhatsApp } from "@/components/DatosContacto";
 import EnlaceExterno from "@/components/EnlaceExterno";
-import FormularioPrueba, { type CampoFormulario } from "@/components/FormularioPrueba";
 import Relleno from "@/components/Relleno";
 import Seccion from "@/components/Seccion";
 
@@ -24,12 +23,6 @@ export default async function Contacto({
   const t = getDictionary(lang);
   const c = t.contacto;
   const wa = whatsappHref(t.whatsapp.mensaje);
-
-  const campos: CampoFormulario[] = [
-    { id: "nombre", label: c.form.nombre, tipo: "text", requerido: true },
-    { id: "correo", label: c.form.correo, tipo: "email", requerido: true },
-    { id: "mensaje", label: c.form.mensaje, tipo: "textarea", requerido: true },
-  ];
 
   return (
     <main>
@@ -97,22 +90,13 @@ export default async function Contacto({
                 <li>
                   <EnlaceExterno nombre="Facebook" url={site.links.facebook} claro={false} />
                 </li>
-                <li>
-                  <EnlaceExterno nombre="TikTok" url={site.links.tiktok} claro={false} />
-                </li>
+                {!isPlaceholder(site.links.tiktok) && (
+                  <li>
+                    <EnlaceExterno nombre="TikTok" url={site.links.tiktok} claro={false} />
+                  </li>
+                )}
               </ul>
             </div>
-          </div>
-
-          <div>
-            <h2 className="mb-4 text-lg font-bold text-oscuro">{c.form.titulo}</h2>
-            <FormularioPrueba
-              campos={campos}
-              boton={c.form.boton}
-              opcional={c.form.opcional}
-              prueba={c.form.prueba}
-              enviado={c.form.enviado}
-            />
           </div>
         </div>
       </Seccion>

@@ -10,8 +10,10 @@ import {
   iniciarTransferencia,
   type ResultadoPago,
 } from "@/lib/acciones-pagos";
+import { serviciosDelProfesional, type ServicioProfesional } from "@/lib/acciones-citas-paciente";
 import { MAX_TOKENS_COMPRADOS_POR_SEMANA, semanaColombia } from "@/lib/escucha/semana";
-import { cotizar, formatoMonto, monedaPorZona, MONEDAS, PRODUCTOS, type Moneda } from "@/lib/pagos/precios";
+import { usarTasas } from "@/components/usarTasas";
+import { convertir, cotizar, esMoneda, formatoMonto, monedaPorZona, MONEDAS, PRODUCTOS, type Moneda } from "@/lib/pagos/precios";
 import type { ContextoPaciente } from "@/lib/paciente/tipos";
 import { claveDia, formatoDia } from "@/lib/profesional/zona";
 
@@ -21,7 +23,8 @@ const TIPOS_ARCHIVO = ["image/jpeg", "image/png", "image/webp", "application/pdf
 
 type Pago = {
   id: string;
-  producto: "sesion" | "plan4" | "plan8" | "token";
+  producto: "sesion" | "plan4" | "plan8" | "token" | "servicio";
+  servicio_nombre: string | null;
   sesiones: number;
   moneda: Moneda;
   monto_total: number;
@@ -32,7 +35,11 @@ type Pago = {
   nota: string | null;
   creado_en: string;
 };
-type Lote = { id: string; total: number; usadas: number; vence_en: string | null; origen: string; creado_en: string };
+type Lote = { id: string; total: number; usadas: number; vence_en: string | null; origen: string; creado_en: string; servicio_nombre: string | null };
+
+// Nombre para mostrar de lo que se pagó (los servicios adicionales llevan el suyo).
+const nombreDePago = (p: Pago, nombres: Record<"sesion" | "plan4" | "plan8" | "token", { nombre: string }>) =>
+  p.producto === "servicio" ? (p.servicio_nombre ?? "") : nombres[p.producto].nombre;
 
 function SubirComprobante({ pago, ctx, alTerminar }: { pago: Pago; ctx: ContextoPaciente; alTerminar: () => void }) {
   const tp = ctx.t.pagos;
@@ -98,8 +105,10 @@ function SubirComprobante({ pago, ctx, alTerminar }: { pago: Pago; ctx: Contexto
 export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; retorno: string | null }) {
   const { t, tz, idioma, sb, usuario } = ctx;
   const tp = t.pagos;
+  const { tasas } = usarTasas();
   const [pagos, setPagos] = useState<Pago[] | null>(null);
   const [lotes, setLotes] = useState<Lote[]>([]);
+  const [extras, setExtras] = useState<ServicioProfesional[]>([]);
   const [bancos, setBancos] = useState<Record<string, string>>({});
   const [moneda, setMoneda] = useState<Moneda>(() => monedaPorZona(tz));
   const [metodo, setMetodo] = useState<"tarjeta" | "transferencia">("tarjeta");
@@ -116,11 +125,11 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
     Promise.all([
       sb
         .from("pagos")
-        .select("id, producto, sesiones, moneda, monto_total, metodo, estado, referencia, nota, creado_en")
+        .select("id, producto, servicio_nombre, sesiones, moneda, monto_total, metodo, estado, referencia, nota, creado_en")
         .eq("paciente_id", usuario.id)
         .order("creado_en", { ascending: false })
         .limit(50),
-      sb.from("lotes_sesiones").select("id, total, usadas, vence_en, origen, creado_en").eq("paciente_id", usuario.id).order("creado_en", { ascending: false }),
+      sb.from("lotes_sesiones").select("id, total, usadas, vence_en, origen, creado_en, servicio_nombre").eq("paciente_id", usuario.id).order("creado_en", { ascending: false }),
       sb.from("datos_bancarios").select("pais, texto"),
     ]).then(([a, b, c]) => {
       if (!activo) return;
@@ -132,6 +141,18 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
       activo = false;
     };
   }, [sb, usuario.id, n]);
+
+  useEffect(() => {
+    let activo = true;
+    serviciosDelProfesional()
+      .then((r) => {
+        if (activo) setExtras(r.servicios.filter((x) => x.precio != null && x.precio > 0));
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   // Al volver de Stripe, el aviso de pago puede tardar unos segundos: se vuelve a mirar unas veces.
   useEffect(() => {
@@ -154,7 +175,7 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
   }, [irAlFormulario, pagos]);
 
   const ahoraIso = new Date().toISOString();
-  const vigentes = lotes.filter((l) => !l.vence_en || l.vence_en > ahoraIso);
+  const vigentes = lotes.filter((l) => !l.servicio_nombre && (!l.vence_en || l.vence_en > ahoraIso));
   const disponibles = vigentes.reduce((s, l) => s + l.total - l.usadas, 0);
   const proximoVence = vigentes
     .filter((l) => l.total - l.usadas > 0 && l.vence_en)
@@ -271,7 +292,7 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
 
         <div className="grid gap-4 md:grid-cols-3">
           {PRODUCTOS.map((id) => {
-            const c = cotizar(id, moneda);
+            const c = cotizar(id, moneda, tasas);
             return (
               <div key={id} className="flex flex-col gap-2 rounded-xl border border-azul/30 bg-fondo p-4">
                 <p className="font-bold text-oscuro">{tp.productos[id].nombre}</p>
@@ -302,10 +323,38 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
         </div>
         <p className="text-sm text-texto/70">{tp.vigencia}</p>
 
+        {extras.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <h4 className="font-bold text-oscuro">{tp.serviciosTitulo}</h4>
+            <p className="text-sm text-texto/80">{tp.serviciosTexto}</p>
+            <div className="grid gap-4 md:grid-cols-3">
+              {extras.map((x) => {
+                const clave = `servicio-${x.indice}`;
+                const precio = esMoneda(x.moneda) && x.precio != null ? convertir(x.precio, x.moneda, moneda, tasas) : null;
+                return (
+                  <div key={clave} className="flex flex-col gap-2 rounded-xl border border-azul/30 bg-fondo p-4">
+                    <p className="font-bold text-oscuro">{x.nombre}</p>
+                    <p className="text-sm text-texto/80">{plantilla(tp.serviciosMinutos, { n: x.duracion })}</p>
+                    {precio != null && <p className="text-2xl font-bold text-oscuro">{formatoMonto(precio, moneda, idioma)}</p>}
+                    <button
+                      type="button"
+                      disabled={ocupado !== ""}
+                      onClick={() => comprar(clave)}
+                      className={estilosBoton("principal", "mt-auto py-2 disabled:cursor-not-allowed disabled:opacity-60")}
+                    >
+                      {ocupado === clave ? tp.redirigiendo : metodoActual === "tarjeta" ? tp.pagarTarjeta : tp.pagarTransferencia}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col gap-2 rounded-xl border border-azul/30 bg-fondo p-4">
           <p className="font-bold text-oscuro">{tp.tokenTitulo}</p>
           <p className="text-sm text-texto/80">{plantilla(tp.tokenIntro, { max: MAX_TOKENS_COMPRADOS_POR_SEMANA })}</p>
-          <p className="text-2xl font-bold text-oscuro">{formatoMonto(cotizar("token", moneda).total, moneda, idioma)}</p>
+          <p className="text-2xl font-bold text-oscuro">{formatoMonto(cotizar("token", moneda, tasas).total, moneda, idioma)}</p>
           <p className="text-sm text-texto/80">{plantilla(tp.tokenSemana, { n: tokensEstaSemana, max: MAX_TOKENS_COMPRADOS_POR_SEMANA })}</p>
           <div>
             <button
@@ -328,7 +377,7 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
             return (
               <div key={p.id} className="flex flex-col gap-3 rounded-xl bg-fondo p-4">
                 <p className="font-semibold text-oscuro">
-                  {tp.productos[p.producto].nombre} · {formatoMonto(p.monto_total, p.moneda, idioma)}
+                  {nombreDePago(p, tp.productos)} · {formatoMonto(p.monto_total, p.moneda, idioma)}
                 </p>
                 {p.estado === "verificando" ? (
                   <p className="text-sm text-oscuro">{tp.enVerificacion}</p>
@@ -392,7 +441,7 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-oscuro/10 pb-3 last:border-b-0">
                 <div>
                   <p className="font-semibold text-oscuro">
-                    {tp.productos[p.producto].nombre} · {formatoMonto(p.monto_total, p.moneda, idioma)}
+                    {nombreDePago(p, tp.productos)} · {formatoMonto(p.monto_total, p.moneda, idioma)}
                   </p>
                   <p className="text-sm text-texto/70">
                     {fecha(p.creado_en)} · {tp.metodos[p.metodo]} · {p.referencia}

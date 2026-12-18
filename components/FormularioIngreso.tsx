@@ -4,10 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Dictionary, Locale } from "@/lib/i18n";
-import type { Pais } from "@/lib/paises";
 import { supabase, supabaseListo } from "@/lib/supabase";
 import { estilosBoton } from "./Button";
-import MiEspacio from "./MiEspacio";
 
 const campo =
   "min-h-11 w-full rounded-lg border border-oscuro/20 bg-white px-3 py-2 text-base text-texto focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/30";
@@ -18,18 +16,11 @@ const etiqueta = "flex flex-col gap-1 text-sm font-semibold text-oscuro";
 export default function FormularioIngreso({
   lang,
   t,
-  etapas,
-  paises,
-  idiomas,
 }: {
   lang: Locale;
   t: Dictionary["miEspacio"];
-  etapas: string[];
-  paises: { principales: Pais[]; otros: Pais[] };
-  idiomas: { es: string; en: string };
 }) {
   const router = useRouter();
-  const [demo, setDemo] = useState(false);
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -67,21 +58,6 @@ export default function FormularioIngreso({
     setClave("");
     router.replace(`/${lang}/ingresar`);
     router.refresh();
-  }
-
-  if (demo) {
-    return (
-      <MiEspacio
-        lang={lang}
-        t={t}
-        etapas={etapas}
-        paises={paises}
-        idiomas={idiomas}
-        correo=""
-        demo
-        alSalir={() => setDemo(false)}
-      />
-    );
   }
 
   return (
@@ -132,13 +108,6 @@ export default function FormularioIngreso({
         >
           {t.acceso.registrar}
         </Link>
-        <button
-          type="button"
-          onClick={() => setDemo(true)}
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-azul hover:text-oscuro hover:underline"
-        >
-          {t.acceso.verEjemplo}
-        </button>
       </div>
     </div>
   );

@@ -106,6 +106,7 @@ export default function TarjetaCita({
             pagado ? "bg-green-100 text-green-900" : "bg-amber-100 text-amber-900"
           }`}
         >
+          {c.servicio_nombre ? `${c.servicio_nombre} · ` : ""}
           {pagado ? tc.pagado : tc.pendiente}
           {c.monto != null && ` · ${formatoMonto(c.monto, moneda, idioma)}`}
         </span>

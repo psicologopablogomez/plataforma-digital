@@ -151,3 +151,30 @@ export async function cambiarCorreoCuenta(usuario: string, correo: string): Prom
   }
   return { codigo: "ok" };
 }
+
+// Crea la cuenta con el correo ya confirmado y SIN contraseña ni correo enviado: la persona entrará
+// con un enlace de un solo uso (ver lib/acciones-incorporacion.ts). Si algo falla, borra la cuenta.
+export async function crearCuentaSinClave(opciones: {
+  correo: string;
+  nombre: string;
+  rolPrincipal: Rol;
+}): Promise<{ codigo: CodigoCuenta; id?: string; detalle?: string }> {
+  const sb = admin();
+  if (!sb) return { codigo: "noConfigurado" };
+  const correo = opciones.correo.trim().toLowerCase();
+  const { data, error } = await sb.auth.admin.createUser({ email: correo, email_confirm: true });
+  if (error || !data?.user) {
+    const existe = error?.code === "email_exists" || /already|registered/i.test(error?.message ?? "");
+    return { codigo: existe ? "existe" : "otro", detalle: error?.message };
+  }
+  const id = data.user.id;
+  const { error: errorPerfil } = await sb
+    .from("perfiles")
+    .update({ nombre: opciones.nombre.trim().slice(0, 120) || null, rol_principal: opciones.rolPrincipal, roles_adicionales: [], activo: true })
+    .eq("id", id);
+  if (errorPerfil) {
+    await sb.auth.admin.deleteUser(id);
+    return { codigo: "otro", detalle: errorPerfil.message };
+  }
+  return { codigo: "ok", id };
+}

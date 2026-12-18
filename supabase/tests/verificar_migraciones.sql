@@ -148,4 +148,45 @@ select
   (
     to_regclass('public.cuentas_origen') is not null
     and not has_table_privilege('anon', 'public.cuentas_origen', 'select')
-  ) as m1_cuentas_de_pago;
+  ) as m1_cuentas_de_pago,
+  -- 20261227: incorporación de profesionales
+  (
+    to_regclass('public.incorporacion_profesional') is not null
+    and to_regclass('public.invitaciones_profesional') is not null
+    and not has_table_privilege('authenticated', 'public.invitaciones_profesional', 'select')
+    and not has_column_privilege('authenticated', 'public.incorporacion_profesional', 'estado', 'update')
+    and has_column_privilege('authenticated', 'public.incorporacion_profesional', 'formacion', 'update')
+  ) as o1_incorporacion,
+  -- 20261228: otros estudios del profesional
+  (
+    exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'incorporacion_profesional' and column_name = 'otros_estudios')
+    and has_column_privilege('authenticated', 'public.incorporacion_profesional', 'otros_estudios', 'update')
+  ) as o2_otros_estudios,
+  -- 20261229: documento de formación (depósito privado)
+  (
+    exists (select 1 from storage.buckets where id = 'documentos-profesionales' and public = false)
+    and exists (select 1 from pg_policies where schemaname = 'storage' and policyname = 'docs_pro_admin_ve')
+    and has_column_privilege('authenticated', 'public.incorporacion_profesional', 'documento_ruta', 'update')
+  ) as o3_documento_formacion,
+  -- 20261230: servicios propuestos por el profesional
+  (
+    to_regclass('public.servicios_propuestos') is not null
+    and to_regprocedure('public.resolver_servicio_propuesto(uuid, boolean, numeric, text, integer, numeric, text)') is not null
+    and not has_column_privilege('authenticated', 'public.servicios_propuestos', 'estado', 'insert')
+    and not has_table_privilege('authenticated', 'public.servicios_propuestos', 'update')
+  ) as o4_servicios_propuestos,
+  -- 20261231: servicios pagados (créditos atados al servicio)
+  (
+    exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'lotes_sesiones' and column_name = 'servicio_nombre')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pagos' and column_name = 'servicio_nombre')
+    and to_regprocedure('public.consumir_servicio(uuid, uuid)') is not null
+    and not has_function_privilege('authenticated', 'public.consumir_servicio(uuid, uuid)', 'execute')
+    and pg_get_functiondef('public.consumir_sesion(uuid)'::regprocedure) like '%servicio_nombre is null%'
+  ) as o5_servicios_pagados,
+  -- 20261232: cita con pago previo
+  (
+    exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'citas' and column_name = 'servicio_nombre')
+    and to_regprocedure('public.aplicar_creditos_pendientes(uuid)') is not null
+    and not has_function_privilege('authenticated', 'public.aplicar_creditos_pendientes(uuid)', 'execute')
+    and pg_get_functiondef('public.acreditar_pago(uuid, uuid)'::regprocedure) like '%aplicar_creditos_pendientes%'
+  ) as o6_cita_pago_previo;

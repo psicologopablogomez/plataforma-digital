@@ -775,6 +775,145 @@ begin
   r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede agregar cuentas de pago\n';
   reset role;
 
+  -- ===== Incorporación de profesionales (migración 20261227) =====
+  insert into public.incorporacion_profesional (profesional_id, estado) values (p1, 'en_construccion');
+  insert into public.invitaciones_profesional (profesional_id, token_hash, vence_en)
+    values (p1, repeat('a', 64), now() + interval '7 days');
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.incorporacion_profesional;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || 'el profesional ve solo su incorporación (' || n || E')\n';
+  update public.incorporacion_profesional set formacion = 'Psicólogo, Universidad de prueba' where profesional_id = p1;
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional edita sus datos personales\n';
+  ok := false;
+  begin update public.incorporacion_profesional set estado = 'aprobado' where profesional_id = p1; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede aprobarse a sí mismo\n';
+  ok := false;
+  begin update public.incorporacion_profesional set condiciones_version = 'x', condiciones_aceptadas_en = now() where profesional_id = p1; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede falsear la aceptación de condiciones\n';
+  ok := false;
+  begin insert into public.incorporacion_profesional (profesional_id) values (p2); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede crear procesos de incorporación\n';
+  ok := false;
+  begin perform count(*) from public.invitaciones_profesional; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede leer los enlaces de invitación\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', p2::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.incorporacion_profesional;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro profesional NO ve datos privados ajenos\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.incorporacion_profesional;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'un paciente NO ve datos privados de profesionales\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.incorporacion_profesional where profesional_id = p1;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el superadministrador ve la incorporación para revisarla\n';
+  ok := false;
+  begin perform count(*) from public.invitaciones_profesional; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'ni el superadministrador lee los enlaces desde la web (solo el servidor)\n';
+  reset role;
+
+  -- ===== Servicios propuestos (migración 20261230) =====
+  insert into public.perfiles_profesionales (id) values (p1) on conflict (id) do nothing;
+  update public.perfiles_profesionales set moneda = 'COP', servicios = '[]'::jsonb where id = p1;
+  insert into public.servicios_propuestos (id, profesional_id, nombre, duracion, precio, moneda)
+    values ('00000000-0000-0000-0000-0000000000f9', p1, 'Terapia de pareja', 60, 150000, 'COP');
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.servicios_propuestos (profesional_id, nombre, duracion, precio, moneda) values (p1, 'Taller breve', 30, 50000, 'COP');
+  r := r || 'OK    ' || E'el profesional propone un servicio adicional\n';
+  ok := false;
+  begin insert into public.servicios_propuestos (profesional_id, nombre, duracion, precio, moneda, estado) values (p1, 'Truco', 30, 1, 'COP', 'aprobado'); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede crear una propuesta ya aprobada\n';
+  ok := false;
+  begin update public.servicios_propuestos set estado = 'aprobado' where profesional_id = p1; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede aprobar su propio servicio\n';
+  ok := false;
+  begin perform public.resolver_servicio_propuesto('00000000-0000-0000-0000-0000000000f9', true); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede usar la función de aprobar\n';
+  ok := false;
+  begin insert into public.servicios_propuestos (profesional_id, nombre, duracion, precio, moneda) values (p2, 'A nombre de otro', 30, 1, 'COP'); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional NO puede proponer a nombre de otro\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', p2::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.servicios_propuestos;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro profesional NO ve propuestas ajenas\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.resolver_servicio_propuesto('00000000-0000-0000-0000-0000000000f9', true, null, 'Terapia de pareja (ajustada)', 45, 120000, 'COP');
+  reset role;
+  select jsonb_array_length(servicios) into n from public.perfiles_profesionales where id = p1;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'al aceptar, el servicio aparece en los servicios del profesional\n';
+  ok := exists (select 1 from public.perfiles_profesionales where id = p1 and servicios -> 0 ->> 'nombre' = 'Terapia de pareja (ajustada)' and (servicios -> 0 ->> 'duracion')::int = 45 and (servicios -> 0 ->> 'precio')::numeric = 120000);
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el servicio entra con los cambios que hizo el superadministrador\n';
+  ok := exists (select 1 from public.servicios_propuestos where id = '00000000-0000-0000-0000-0000000000f9' and ajustado);
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'la propuesta queda marcada como ajustada\n';
+  ok := false;
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin perform public.resolver_servicio_propuesto('00000000-0000-0000-0000-0000000000f9', true); exception when others then ok := true; end;
+  reset role;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'una propuesta ya resuelta no se puede aprobar dos veces\n';
+
+  -- ===== Servicios pagados (migración 20261231) =====
+  insert into public.lotes_sesiones (id, paciente_id, total, origen, servicio_nombre, servicio_duracion, profesional_id)
+    values ('00000000-0000-0000-0000-0000000000f7', x, 1, 'servicio', 'Taller breve', 30, p1);
+  perform public.consumir_sesion(x);
+  select usadas into n from public.lotes_sesiones where id = '00000000-0000-0000-0000-0000000000f7';
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'la sesión individual NO consume un crédito de servicio\n';
+  ok := public.consumir_servicio(y, '00000000-0000-0000-0000-0000000000f7') is null;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'otro paciente NO puede usar el crédito de servicio ajeno\n';
+  ok := public.consumir_servicio(x, '00000000-0000-0000-0000-0000000000f7') is not null;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el paciente usa su crédito de servicio\n';
+  ok := public.consumir_servicio(x, '00000000-0000-0000-0000-0000000000f7') is null;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el crédito de servicio no se puede usar dos veces\n';
+  perform public.devolver_sesion('00000000-0000-0000-0000-0000000000f7', x);
+  select usadas into n from public.lotes_sesiones where id = '00000000-0000-0000-0000-0000000000f7';
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'al cancelar, el crédito de servicio vuelve\n';
+  insert into public.pagos (id, paciente_id, producto, sesiones, moneda, monto_original, monto_total, metodo, estado, servicio_profesional_id, servicio_nombre, servicio_duracion)
+    values ('00000000-0000-0000-0000-0000000000f8', y, 'servicio', 1, 'COP', 60000, 60000, 'transferencia', 'verificando', p1, 'Terapia de pareja', 60);
+  perform public.acreditar_pago('00000000-0000-0000-0000-0000000000f8', null);
+  select count(*) into n from public.lotes_sesiones
+    where paciente_id = y and servicio_nombre = 'Terapia de pareja' and servicio_duracion = 60 and profesional_id = p1 and total = 1;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'al acreditar un pago de servicio se crea un crédito atado al servicio\n';
+
+  -- ===== Cita con pago previo (migración 20261232) =====
+  insert into public.citas (id, profesional_id, paciente_id, inicio, fin, estado, pago_estado, servicio_nombre)
+    values ('00000000-0000-0000-0000-0000000000fa', p1, x, now() + interval '3 days', now() + interval '3 days 50 minutes', 'programada', 'pendiente', 'Taller breve');
+  insert into public.citas (id, profesional_id, paciente_id, inicio, fin, estado, pago_estado)
+    values ('00000000-0000-0000-0000-0000000000fb', p1, x, now() + interval '4 days', now() + interval '4 days 50 minutes', 'programada', 'pendiente');
+  perform public.aplicar_creditos_pendientes(x);
+  select count(*) into n from public.citas where id = '00000000-0000-0000-0000-0000000000fa' and pago_estado = 'pagado' and lote_id = '00000000-0000-0000-0000-0000000000f7';
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'la cita de un servicio se paga con el crédito de ESE servicio\n';
+  select count(*) into n from public.citas where id = '00000000-0000-0000-0000-0000000000fb' and pago_estado = 'pagado';
+  r := r || case when n = 0 or exists (select 1 from public.lotes_sesiones where paciente_id = x and servicio_nombre is null and usadas < total and (vence_en is null or vence_en > now())) then 'OK    ' else 'FALLA ' end || E'la sesión individual solo se paga con saldo de sesiones (no con créditos de servicio)\n';
+  ok := not has_function_privilege('authenticated', 'public.aplicar_creditos_pendientes(uuid)', 'execute');
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un usuario no puede aplicar créditos a citas por su cuenta\n';
+
+  -- ===== Una sesión agendada descuenta 1 del plan o de la sesión individual (20261232) =====
+  delete from public.citas where paciente_id = x and pago_estado = 'pendiente' and lote_id is null;
+  update public.lotes_sesiones set usadas = total where paciente_id = x;
+  insert into public.lotes_sesiones (id, paciente_id, total, origen, referencia)
+    values ('00000000-0000-0000-0000-0000000000e4', x, 4, 'plan', 'plan 4'),
+           ('00000000-0000-0000-0000-0000000000e8', x, 8, 'plan', 'plan 8'),
+           ('00000000-0000-0000-0000-0000000000e1', x, 1, 'pago_individual', 'sesion');
+  insert into public.citas (id, profesional_id, paciente_id, inicio, fin, estado, pago_estado)
+    values ('00000000-0000-0000-0000-0000000000fc', p1, x, now() + interval '5 days', now() + interval '5 days 50 minutes', 'programada', 'pendiente');
+  perform public.aplicar_creditos_pendientes(x);
+  select count(*) into n from public.lotes_sesiones where id in ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-0000000000e1') and usadas = 1;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'agendar UNA sesión descuenta exactamente 1 (de un plan de 4, de 8 o individual), no más\n';
+  select count(*) into n from public.citas where id = '00000000-0000-0000-0000-0000000000fc' and pago_estado = 'pagado' and lote_id is not null;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'la cita queda pagada y atada al lote del que se descontó\n';
+  select count(*) into n from public.lotes_sesiones where id in ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-0000000000e1') and usadas > 1;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'ningún lote descuenta de más\n';
+
   -- ===== Informe =====
   fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;
   -- El error deshace todo lo creado arriba; el informe va en el mensaje.

@@ -22,6 +22,11 @@ export function isPlaceholder(value: string): boolean {
   return value.includes("[[");
 }
 
+// Hay evento para mostrar solo cuando ya tiene fecha. Sin fecha, el evento no se ve en el sitio.
+export function hayEvento(d: Dictionary): boolean {
+  return !isPlaceholder(d.inicio.evento.fecha);
+}
+
 // Páginas del menú y páginas fuera del menú que ya existen como ruta.
 export const pageSlugs = [
   "aviso-de-privacidad",

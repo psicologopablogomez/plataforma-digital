@@ -49,6 +49,10 @@ body {
   main p {
     max-width: 55ch;
   }
+  /* Los paneles (Mi espacio, profesional, administración) usan más ancho: sus párrafos no se limitan a 55 caracteres. */
+  main.panel-ancho p {
+    max-width: 90ch;
+  }
   main p.text-center,
   main .text-center p {
     margin-inline: auto;

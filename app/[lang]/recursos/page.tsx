@@ -33,7 +33,7 @@ export default async function Recursos({
       // La guía se puede descargar cuando su PDF ya está subido a /public/docs/
       descarga: rec.archivo && fotoExiste(rec.archivo) ? rec.archivo : undefined,
     };
-  });
+  }).filter((t) => t.tipo === "test" || t.descarga); // una guía sin PDF no se muestra
 
   return (
     <main>
@@ -51,7 +51,6 @@ export default async function Recursos({
           tarjetas={tarjetas}
           filtros={r.filtros}
           tipos={r.tipos}
-          pendiente={r.pendiente}
         />
         <p className="mt-8 text-center text-xs text-texto/70">{r.aviso}</p>
       </Seccion>

@@ -143,7 +143,7 @@ function PanelInterno({
       {seccion === "inicio" && (
         <SeccionInicio ctx={ctx} consentimientoAceptado={Boolean(perfil.consentimiento_en)} alIr={setSeccion} />
       )}
-      {seccion === "citas" && <SeccionCitas ctx={ctx} />}
+      {seccion === "citas" && <SeccionCitas ctx={ctx} alIr={setSeccion} />}
       {seccion === "pagos" && <SeccionPagos ctx={ctx} retorno={retornoPago} />}
       {seccion === "escucha" && <SeccionEscucha ctx={ctx} alIr={setSeccion} />}
       {seccion === "recursos" && <SeccionRecursos ctx={ctx} />}

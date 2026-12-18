@@ -29,6 +29,11 @@ import PagosAdmin, { type PagoPorVerificar, type ReembolsoPendiente } from "@/co
 import { confirmarTransferencia, guardarDatosBancarios, rechazarTransferencia, reembolsarCita, verComprobante } from "@/lib/acciones-pagos-admin";
 import { guardarTipoCitaCal, otorgarSesiones } from "@/lib/acciones-saldo";
 import { cambiarActivo, cambiarCorreo, crearCuentaAdmin, restablecerClave } from "@/lib/acciones-cuentas";
+import { invitarProfesional } from "@/lib/acciones-incorporacion";
+import InvitarProfesional from "@/components/admin/InvitarProfesional";
+import { convertir, esMoneda } from "@/lib/pagos/precios";
+import { obtenerTasas } from "@/lib/pagos/tasas";
+import ProfesionalesAdmin, { type ProfesionalFila } from "@/components/admin/ProfesionalesAdmin";
 import { opcionesDelCatalogo } from "@/lib/opciones";
 import Resumen from "@/components/admin/Resumen";
 import PagosProfesionales from "@/components/admin/PagosProfesionales";
@@ -48,6 +53,8 @@ const campo =
 const tarjeta = "rounded-2xl border border-oscuro/10 bg-white p-5 shadow-sm";
 
 const AVISOS: Record<string, string> = {
+  perfilAprobado: "Perfil aprobado. El profesional ya puede usar su panel completo.",
+  perfilCambios: "Se pidieron cambios. El profesional verá tu nota y podrá volver a enviar.",
   roles: "Roles guardados.",
   eliminada: "Cuenta eliminada.",
   asignada: "Paciente asignado.",
@@ -57,13 +64,24 @@ const AVISOS: Record<string, string> = {
   citaEliminada: "Cita eliminada.",
   cuentaCreada: "Invitación enviada. La persona recibirá un correo para elegir su contraseña.",
   perfilGuardado: "Perfil guardado.",
+  servicioAprobado: "Servicio aprobado: ya aparece en los servicios del profesional.",
+  servicioCancelado: "Servicio cancelado.",
 };
 
 const roles = rolesDe;
 
+// Grupos de la pestaña Usuarios: "" = todos.
+const GRUPOS_USUARIOS: [string, string][] = [
+  ["", "Todos"],
+  ["profesional", "Profesionales"],
+  ["paciente", "Pacientes"],
+  ["superadministrador", "Superadministradores"],
+];
+
 const PESTANAS = [
   ["resumen", "Resumen"],
   ["usuarios", "Usuarios"],
+  ["profesionales", "Profesionales"],
   ["asignaciones", "Asignaciones"],
   ["citas", "Citas"],
   ["pagos", "Pagos"],
@@ -148,6 +166,52 @@ export default async function Admin({
     );
   }
 
+  let filasPro: ProfesionalFila[] = [];
+  if (tab === "profesionales") {
+    const ids = profesionales.map((p) => p.id);
+    const [incRes, ppRes, propRes] = await Promise.all([
+      sb.from("incorporacion_profesional").select("profesional_id, estado, formacion, pais_formacion, registro_numero, colegio, contacto_interno, otros_estudios, documento_ruta, documento_nombre, condiciones_aceptadas_en, enviado_en").in("profesional_id", ids),
+      sb.from("perfiles_profesionales").select("id, moneda, servicios").in("id", ids),
+      sb.from("servicios_propuestos").select("id, profesional_id, nombre, duracion, precio, moneda, estado").in("profesional_id", ids).order("creado_en", { ascending: false }),
+    ]);
+    hayError ||= Boolean(incRes.error || ppRes.error || propRes.error);
+    type IncFila = NonNullable<ProfesionalFila["incorporacion"]> & { profesional_id: string; documento_ruta: string | null };
+    const incPorId = new Map(((incRes.data ?? []) as IncFila[]).map((x) => [x.profesional_id, x]));
+    const ppPorId = new Map(((ppRes.data ?? []) as { id: string; moneda: string; servicios: ProfesionalFila["servicios"] }[]).map((x) => [x.id, x]));
+    const propuestas = (propRes.data ?? []) as (ProfesionalFila["propuestas"][number] & { profesional_id: string })[];
+    const { tasas } = await obtenerTasas();
+    filasPro = await Promise.all(
+      profesionales.map(async (p) => {
+        const inc = incPorId.get(p.id) ?? null;
+        let documentoUrl: string | null = null;
+        if (inc?.documento_ruta) {
+          const firmada = await sb.storage.from("documentos-profesionales").createSignedUrl(inc.documento_ruta, 300);
+          documentoUrl = firmada.data?.signedUrl ?? null;
+        }
+        return {
+          id: p.id,
+          nombre: nombreDe(p),
+          correo: p.correo,
+          activo: p.activo,
+          incorporacion: inc,
+          documentoUrl,
+          moneda: ppPorId.get(p.id)?.moneda ?? null,
+          servicios: ppPorId.get(p.id)?.servicios ?? [],
+          propuestas: propuestas
+            .filter((x) => x.profesional_id === p.id)
+            .map((x) => {
+              const mp = ppPorId.get(p.id)?.moneda ?? "";
+              const precioPerfil = x.moneda !== mp && esMoneda(x.moneda) && esMoneda(mp) ? convertir(Number(x.precio), x.moneda, mp, tasas) : null;
+              return { ...x, precio: Number(x.precio), precioPerfil };
+            }),
+        };
+      }),
+    );
+    // Primero los que tienen algo por revisar.
+    const pesoEstado = (f: ProfesionalFila) => f.propuestas.filter((x) => x.estado === "pendiente").length * 10 + (f.incorporacion?.estado === "en_revision" ? 5 : 0);
+    filasPro.sort((x, y) => pesoEstado(y) - pesoEstado(x));
+  }
+
   type CitaFila = { id: string; inicio: string; fin: string; estado: string; pago_estado: string; profesional_id: string; paciente_id: string };
   let citas: CitaFila[] = [];
   const desde = esFecha(filtro.desde);
@@ -227,7 +291,7 @@ export default async function Admin({
   const opcionesPaciente = pacientes.map((p) => ({ id: p.id, nombre: nombrePac(p.id) }));
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+    <main className="panel-ancho mx-auto max-w-7xl px-4 py-12 sm:py-16">
       <h1 className="mb-8 text-center font-editorial text-3xl text-oscuro sm:text-5xl">
         {t.miEspacio.roles.superadministrador}
       </h1>
@@ -284,6 +348,7 @@ export default async function Admin({
           Da de alta, cambia roles, restablece contraseñas y activa o desactiva cuentas. No puedes cambiar ni eliminar tu
           propia cuenta. Eliminar una cuenta borra también sus asignaciones y sus citas, y no se puede deshacer.
         </p>
+        <InvitarProfesional accion={invitarProfesional.bind(null, lang)} />
         <AgregarPersona
           accion={crearCuentaAdmin.bind(null, lang)}
           roles={ROLES.map((r) => ({ id: r, etiqueta: t.miEspacio.roles[r] }))}
@@ -295,23 +360,38 @@ export default async function Admin({
             Buscar por nombre o correo
             <input name="q" defaultValue={filtro.q ?? ""} className={campo} />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold text-oscuro">
-            Rol
-            <select name="rol" defaultValue={filtro.rol ?? ""} className={campo}>
-              <option value="">Todos</option>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {t.miEspacio.roles[r]}
-                </option>
-              ))}
-            </select>
-          </label>
+          {filtro.rol && <input type="hidden" name="rol" value={filtro.rol} />}
           <button type="submit" className={estilosBoton("contorno", "py-2")}>
             Filtrar
           </button>
         </form>
+        <nav aria-label="Tipo de cuenta" className="flex flex-wrap gap-2">
+          {GRUPOS_USUARIOS.map(([id, titulo]) => {
+            const activa = (filtro.rol ?? "") === id;
+            const n = id === "" ? perfiles.length : perfiles.filter((p) => p.rol_principal === id).length;
+            const href = `?tab=usuarios${id ? `&rol=${id}` : ""}${filtro.q ? `&q=${encodeURIComponent(filtro.q)}` : ""}`;
+            return (
+              <Link
+                key={id || "todos"}
+                href={href}
+                aria-current={activa ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${
+                  activa ? "border-azul bg-azul text-white" : "border-azul text-azul hover:bg-azul/10"
+                }`}
+              >
+                {titulo} ({n})
+              </Link>
+            );
+          })}
+        </nav>
         {usuariosVisibles.length === 0 && <p className="text-texto/80">Nadie coincide con la búsqueda.</p>}
-        {usuariosVisibles.map((p) => {
+        {GRUPOS_USUARIOS.filter(([id]) => (filtro.rol ? id === filtro.rol : id !== "")).map(([grupo, titulo]) => {
+          const lista = usuariosVisibles.filter((p) => Boolean(filtro.rol) || p.rol_principal === grupo);
+          if (lista.length === 0) return null;
+          return (
+          <div key={grupo} className="flex flex-col gap-3">
+            {!filtro.rol && <h3 className="mt-2 text-xl font-bold text-oscuro">{titulo} ({lista.length})</h3>}
+        {lista.map((p) => {
           const esYo = p.id === ctx.id;
           return (
             <div key={p.id} className={tarjeta}>
@@ -328,6 +408,10 @@ export default async function Admin({
               {rolesDe(p).includes("paciente") && (
                 <p className="text-sm text-texto/80">Estado como paciente: <span className="font-semibold text-oscuro">{ETIQUETA_PACIENTE[estadoPaciente(p, asignaciones)]}</span></p>
               )}
+              <details className="mt-3">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-azul px-4 text-sm font-semibold text-azul hover:bg-azul/10">
+                Gestionar cuenta
+              </summary>
               {esYo ? (
                 <p className="mt-3 text-sm text-texto/80">
                   {roles(p).map((r) => t.miEspacio.roles[r]).join(" · ")}
@@ -444,11 +528,17 @@ export default async function Admin({
                   </button>
                 </form>
               </details>
+              </details>
             </div>
+          );
+        })}
+          </div>
           );
         })}
       </section>
       )}
+
+      {tab === "profesionales" && <ProfesionalesAdmin lista={filasPro} lang={lang} />}
 
       {tab === "asignaciones" && (
       <section className="flex flex-col gap-4">

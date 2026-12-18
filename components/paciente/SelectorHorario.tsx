@@ -14,11 +14,13 @@ export default function SelectorHorario({
   textoConfirmar,
   alConfirmar,
   alCancelar,
+  profesionalId,
 }: {
   ctx: ContextoPaciente;
   textoConfirmar: string;
   alConfirmar: (inicio: string) => Promise<ResultadoCita>;
   alCancelar: () => void;
+  profesionalId?: string;
 }) {
   const { t, tz, idioma } = ctx;
   const th = t.citas;
@@ -36,7 +38,7 @@ export default function SelectorHorario({
     setError("");
     setDia(null);
     setHora(null);
-    obtenerHorarios(desde, 7, tz).then((r) => {
+    obtenerHorarios(desde, 7, tz, profesionalId).then((r) => {
       if (!activo) return;
       if (r.codigo === "ok") setHorarios(r.horarios ?? []);
       else {

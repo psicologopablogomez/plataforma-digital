@@ -385,6 +385,25 @@
     "confirmacion": {
       "titulo": "¡Gracias!",
       "texto": "Revisa tu correo: ahí te llegan el recibo de Stripe y el enlace de Google Meet de tu cita. Si tienes dudas, escríbenos por WhatsApp."
+    },
+    "camino": {
+      "pasos": [
+        {
+          "titulo": "Crea tu cuenta",
+          "texto": "Con tu correo y una contraseña. Te enviaremos un correo para confirmarla."
+        },
+        {
+          "titulo": "Elige tu horario",
+          "texto": "Verás los horarios disponibles en tu zona horaria y recibirás por correo el enlace de Google Meet."
+        },
+        {
+          "titulo": "Realiza el pago",
+          "texto": "Con tarjeta o por transferencia, en tu moneda: pesos colombianos, dólares australianos o dólares."
+        }
+      ],
+      "crear": "Crear mi cuenta",
+      "yaTengo": "Ya tengo cuenta: entrar",
+      "nota": "Tu cuenta es tu espacio privado: ahí ves tus citas, tus pagos y tus materiales."
     }
   },
   "recursos": {
@@ -445,7 +464,8 @@
       "boton": "Inscríbete",
       "prueba": "Versión de prueba: por ahora no se guardan datos.",
       "enviado": "Gracias. Esto es una versión de prueba: tu inscripción todavía no se guardó."
-    }
+    },
+    "sinEvento": "Estamos preparando el próximo taller gratuito. Cuando tenga fecha, lo anunciaremos aquí y en nuestras redes."
   },
   "contacto": {
     "titulo": "¿Hablamos?",
@@ -831,7 +851,8 @@
         "perfil": "Mi perfil",
         "clave": "Cambiar contraseña",
         "escucha": "Escucha breve",
-        "datosPago": "Datos de pago"
+        "datosPago": "Datos de pago",
+        "incorporacion": "Completa tu perfil"
       },
       "estados": {
         "programada": "Programada",
@@ -906,7 +927,14 @@
         "cancelar": "Cancelar",
         "sinPacientes": "Para crear una cita necesitas tener al menos un paciente activo.",
         "citasDelRango": "Citas de este periodo",
-        "vacioRango": "No hay citas en este periodo."
+        "vacioRango": "No hay citas en este periodo.",
+        "servicioCita": "Servicio",
+        "servicioSenderomente": "Servicios de Senderomente",
+        "servicioSesion": "Sesión individual · 50 min",
+        "servicioPropios": "Tus servicios aprobados",
+        "pagoPrevioAyuda": "El paciente recibe un aviso y paga en la plataforma. Su cita queda \"pagada\" cuando el pago se confirma; hasta entonces no verá el enlace de la reunión.",
+        "creadaPagada": "Cita creada. El paciente ya tenía con qué pagarla: quedó pagada y se le avisó.",
+        "creadaPorPagar": "Cita creada. Se avisó al paciente: queda pendiente hasta que pague en la plataforma."
       },
       "pacientes": {
         "titulo": "Mis pacientes",
@@ -1032,7 +1060,10 @@
           "cita_cancelada": "Se canceló la cita con {paciente} ({fecha}).",
           "escucha_solicitada": "{paciente} pidió una escucha breve.",
           "material_completado": "{paciente} completó algo que le asignaste.",
-          "otro": "Tienes un aviso nuevo."
+          "otro": "Tienes un aviso nuevo.",
+          "perfil_aprobado": "Tu perfil fue aprobado. Ya puedes usar tu panel completo.",
+          "perfil_cambios": "Se pidieron cambios en tu perfil. Revisa la nota en Completa tu perfil.",
+          "cita_pagada": "{paciente} pagó la cita del {fecha}."
         }
       },
       "clave": {
@@ -1208,6 +1239,186 @@
         "recibidos": "Pagos recibidos",
         "sinPagos": "Todavía no hay pagos registrados.",
         "pagadoEl": "pagado el {fecha}"
+      },
+      "incorporacion": {
+        "titulo": "Completa tu perfil",
+        "intro": "Para empezar a atender pacientes necesitamos conocerte. Completa estos pasos y envíalos a revisión: el equipo de Senderomente los revisa y te avisa cuando tu perfil esté aprobado. Puedes ir guardando y volver cuando quieras.",
+        "progreso": "{n} de {total} pasos listos",
+        "estados": {
+          "invitado": "Invitación",
+          "en_construccion": "En construcción",
+          "en_revision": "En revisión",
+          "cambios": "Cambios solicitados",
+          "aprobado": "Aprobado"
+        },
+        "notaCambios": "Notas de la revisión:",
+        "pasos": {
+          "datosPersonales": {
+            "titulo": "Formación y registro",
+            "texto": "Tus datos profesionales. Son privados: solo los ve el equipo de Senderomente."
+          },
+          "perfilPublico": {
+            "titulo": "Perfil público",
+            "texto": "Foto, nombre para mostrar, presentación (mínimo 80 caracteres), atenciones, especialidades e idiomas. Es lo que verán los pacientes."
+          },
+          "atencion": {
+            "titulo": "Horario y enlace",
+            "texto": "Tu zona horaria, tu horario de atención y tu enlace de Meet (que empiece por https://)."
+          },
+          "bancarios": {
+            "titulo": "Datos bancarios",
+            "texto": "La cuenta a la que se te paga al finalizar cada mes."
+          },
+          "condiciones": {
+            "titulo": "Condiciones de colaboración",
+            "texto": "Léelas y acéptalas para poder atender a través de la plataforma."
+          }
+        },
+        "campos": {
+          "formacion": "Título y universidad",
+          "pais": "País de la formación",
+          "registro": "Número de registro profesional",
+          "colegio": "Colegio o entidad que lo emite",
+          "contacto": "Teléfono o WhatsApp de contacto interno"
+        },
+        "ayudas": {
+          "formacion": "Por ejemplo: Psicólogo, Universidad Nacional.",
+          "contacto": "Solo lo ve el equipo de Senderomente, para temas de operación."
+        },
+        "guardar": "Guardar datos",
+        "guardando": "Guardando…",
+        "guardado": "Listo, quedó guardado.",
+        "ir": {
+          "perfil": "Ir a Mi perfil",
+          "datosPago": "Ir a Datos de pago"
+        },
+        "listo": "Listo",
+        "pendiente": "Pendiente",
+        "condiciones": {
+          "borrador": "Borrador sujeto a revisión: puede cambiar antes de la apertura. Si cambia, se te pedirá aceptarlo de nuevo.",
+          "parrafos": [
+            "1. Ejercicio profesional. Atiendo con criterio profesional propio y soy responsable de mi ejercicio, de mi registro profesional y de la información que declaro sobre mi formación.",
+            "2. Pagos. Los pacientes pagan a través de la plataforma. Cada mes, ya terminado (hora de Colombia), se me paga por transferencia a la cuenta que registré, por las atenciones realizadas, las escuchas breves atendidas y los tokens comprados por mis pacientes, más los adicionales aprobados con su motivo.",
+            "3. Descuentos. Del valor cobrado se descuentan el costo estimado de la tarjeta y una comisión de la plataforma, hoy de {comision} %. La comisión es provisional: se me avisará antes de cualquier cambio.",
+            "4. Cuenta bancaria. Soy responsable de que mis datos bancarios sean correctos. Si los cambio, el equipo puede pedirme confirmarlos antes de pagar.",
+            "5. Confidencialidad. Cumplo el secreto profesional y uso la información de mis pacientes solo para su atención. No la comparto fuera de la plataforma.",
+            "6. Veracidad y suspensión. Mis datos son ciertos y avisaré cualquier cambio. Senderomente puede suspender mi acceso si algún dato resulta falso o si se incumplen estas condiciones."
+          ],
+          "acepto": "He leído y acepto las condiciones",
+          "aceptar": "Aceptar condiciones",
+          "aceptadas": "Aceptadas el {fecha}."
+        },
+        "enviar": "Enviar a revisión",
+        "enviando": "Enviando…",
+        "enRevisionBoton": "En revisión",
+        "enviado": "Tu perfil está en revisión. Te avisaremos cuando esté aprobado. Si necesitas cambiar algo, puedes seguir editando.",
+        "faltan": "Todavía falta completar: {pasos}.",
+        "error": "No pudimos completar la acción. Inténtalo de nuevo.",
+        "estudios": {
+          "titulo": "Otros estudios",
+          "ayuda": "Posgrados, cursos, diplomados o certificaciones. Es opcional; el equipo los ve al revisar tu perfil.",
+          "estudio": "Estudio o certificación",
+          "institucion": "Institución",
+          "anio": "Año",
+          "agregar": "+ Agregar otro estudio",
+          "quitar": "Quitar"
+        },
+        "documento": {
+          "titulo": "Documento de formación y registro",
+          "ayuda": "Sube tu título o tu registro profesional, en PDF o imagen (máximo 5 MB). Es privado: solo lo ve el equipo de Senderomente.",
+          "subir": "Subir documento",
+          "reemplazar": "Reemplazar documento",
+          "ver": "Ver",
+          "quitar": "Quitar",
+          "archivo": "Documento",
+          "subiendo": "Subiendo…",
+          "subido": "Documento subido.",
+          "quitado": "Documento quitado.",
+          "errorArchivo": "El archivo debe ser PDF, JPG, PNG o WEBP y pesar máximo 5 MB."
+        },
+        "serviciosPlataforma": {
+          "titulo": "Servicios de Senderomente y su costo",
+          "moneda": "Ver en",
+          "nombresMoneda": {
+            "COP": "Pesos colombianos (COP)",
+            "AUD": "Dólar australiano (AUD)",
+            "USD": "Dólar americano (USD)"
+          },
+          "intro": "Esto es lo que ofrece la plataforma a los pacientes. Es un resumen: los precios son los que paga el paciente.",
+          "servicios": {
+            "sesion": {
+              "nombre": "Sesión individual",
+              "texto": "50 minutos por videollamada."
+            },
+            "plan4": {
+              "nombre": "Plan de 4 sesiones",
+              "texto": "Con 5 % de descuento."
+            },
+            "plan8": {
+              "nombre": "Plan de 8 sesiones",
+              "texto": "Con 10 % de descuento."
+            },
+            "token": {
+              "nombre": "Escucha breve (token)",
+              "texto": "Acompañamiento corto por chat o llamada."
+            }
+          },
+          "otroTitulo": "¿Ofreces otro servicio?",
+          "otroTexto": "Propónlo aquí con su duración y su costo (en pesos por defecto; puedes elegir otra moneda). Queda a la espera de aprobación por el administrador; si lo aprueba, aparece en tus servicios con ese costo.",
+          "nombre": "Nombre del servicio",
+          "duracion": "Minutos",
+          "precio": "Costo ({moneda})",
+          "proponer": "Proponer servicio",
+          "enviando": "Enviando…",
+          "retirar": "Retirar",
+          "estados": {
+            "pendiente": "A la espera de aprobación por el administrador",
+            "aprobado": "Aprobado: ya está en tus servicios",
+            "cancelado": "Cancelado por el administrador"
+          },
+          "errorDatos": "Revisa el nombre, los minutos (5 a 480) y el costo.",
+          "error": "No pudimos completar la acción. Inténtalo de nuevo.",
+          "enviada": "Enviamos tu propuesta. Quedó a la espera de aprobación.",
+          "retirada": "Propuesta retirada.",
+          "notaAutomatica": "Los valores en dólares se calculan desde los pesos con la tasa de cambio automática (actualizada el {fecha}). Pueden variar un poco de un día a otro.",
+          "notaRespaldo": "No pudimos obtener la tasa de cambio de hoy: los valores en dólares son aproximados y se recalcularán en cuanto se pueda.",
+          "monedaServicio": "Moneda",
+          "ajustado": "Ajustado por el administrador"
+        },
+        "guia": {
+          "pasoDe": "Paso {n} de {total}",
+          "porcentaje": "{n} % completado",
+          "atras": "Atrás",
+          "guardarContinuar": "Guardar y continuar",
+          "continuar": "Continuar",
+          "completar": "Completar",
+          "corto": {
+            "datos": "Formación",
+            "perfil": "Perfil y atención",
+            "bancarios": "Datos bancarios",
+            "condiciones": "Condiciones",
+            "revision": "Enviar"
+          },
+          "titulos": {
+            "datos": "Cuéntanos sobre tu formación",
+            "perfil": "Crea tu perfil y tu atención",
+            "bancarios": "¿Dónde te pagamos?",
+            "condiciones": "Condiciones de colaboración",
+            "revision": "Revisa y envía tu perfil"
+          },
+          "textos": {
+            "datos": "Tus datos profesionales son privados: solo los ve el equipo de Senderomente. Puedes subir tu título o registro y agregar otros estudios.",
+            "perfil": "Foto, presentación, tipos de atención, especialidades, servicios, horario y enlace de Meet. Esto es lo que verán tus pacientes.",
+            "bancarios": "La cuenta a la que se te paga al finalizar cada mes. Solo la ven tú y el equipo.",
+            "condiciones": "Léelas con calma y acéptalas para poder atender a través de la plataforma.",
+            "revision": "Comprueba que todo esté listo. El equipo revisará tu perfil y te avisará cuando esté aprobado."
+          },
+          "faltaDatos": "Completa título, país, registro, colegio y contacto para continuar.",
+          "faltaPerfil": "Aún falta completar: {pasos}.",
+          "revisaCampos": "Revisa los mensajes en los campos y vuelve a intentarlo.",
+          "todoListo": "¡Todo listo! Ya puedes enviar tu perfil a revisión.",
+          "faltaAun": "Todavía faltan {n} pasos por completar."
+        }
       }
     },
     "panelPaciente": {
@@ -1308,7 +1519,22 @@
           "horarioNoDisponible": "Ese horario ya no está disponible. Elige otro.",
           "noEncontrada": "No encontramos la cita o ya cambió. Recarga la página.",
           "otro": "No pudimos completar la acción. Inténtalo de nuevo."
-        }
+        },
+        "servicios": {
+          "titulo": "Elige un servicio",
+          "agendar": "Agendar",
+          "comprar": "Comprar",
+          "escuchaNombre": "Escucha breve (token)",
+          "escuchaDetalle": "Acompañamiento corto por chat o llamada, de 10 minutos.",
+          "irEscucha": "Ir a Escucha breve",
+          "minutos": "{n} minutos",
+          "pagar": "Pagar y agendar",
+          "agendarPagado": "Agendar",
+          "agendarServicioTitulo": "Elige el día y la hora de tu servicio:",
+          "pagadosTitulo": "Servicios pagados por agendar"
+        },
+        "porPagar": "Pago pendiente: paga para confirmar tu cita y ver el enlace de la reunión.",
+        "pagarCita": "Pagar"
       },
       "perfil": {
         "titulo": "Mis datos",
@@ -1354,7 +1580,9 @@
           "token_confirmado": "Tu pago fue confirmado: ya tienes 1 token de escucha breve.",
           "material_asignado": "Tu profesional te asignó un material o test.",
           "escucha_aceptada": "Tu profesional aceptó tu escucha breve. Entra ahora.",
-          "otro": "Tienes un aviso nuevo."
+          "otro": "Tienes un aviso nuevo.",
+          "mi_cita_por_pagar": "Tu profesional te agendó una cita el {fecha}. Págala en Pagos para confirmarla.",
+          "mi_cita_pagada": "Tu cita del {fecha} quedó pagada. Ya puedes ver el enlace de la reunión."
         }
       },
       "clave": {
@@ -1464,7 +1692,10 @@
         "tokenTitulo": "Tokens de escucha breve",
         "tokenIntro": "Además de tu token gratuito de cada semana, puedes comprar tokens extra, de uno en uno: hasta {max} por semana. Cada token te da una escucha de 10 minutos.",
         "tokenSemana": "Esta semana: {n} de {max} comprados.",
-        "comprarToken": "Comprar 1 token"
+        "comprarToken": "Comprar 1 token",
+        "serviciosTitulo": "Servicios de tu profesional",
+        "serviciosTexto": "Paga un servicio y después agéndalo en Mis citas.",
+        "serviciosMinutos": "{n} minutos"
       },
       "escucha": {
         "titulo": "Escucha breve",
@@ -1605,6 +1836,20 @@
           }
         }
       }
+    },
+    "incorporacionEnlace": {
+      "titulo": "Te damos la bienvenida a Senderomente",
+      "saludo": "Hola {nombre},",
+      "texto": "Te invitaron como profesional. Elige tu contraseña y completa tu perfil: toma unos 15 minutos y puedes guardar y volver cuando quieras. Tu perfil lo revisa el equipo antes de que puedas atender pacientes.",
+      "necesitaras": [
+        "Tu formación y tu número de registro profesional",
+        "Una foto y una breve presentación",
+        "Tu horario, tus servicios y tu enlace de Google Meet",
+        "Los datos de tu cuenta bancaria, para tu pago mensual"
+      ],
+      "boton": "Empezar",
+      "invalidoTitulo": "Este enlace no sirve",
+      "invalido": "El enlace venció, ya se usó o no es válido. Pide uno nuevo a quien te invitó."
     }
   },
   "inicio": {

@@ -385,6 +385,25 @@
     "confirmacion": {
       "titulo": "Thank you!",
       "texto": "Check your email: you'll receive the Stripe receipt and the Google Meet link for your session there. If you have questions, message us on WhatsApp."
+    },
+    "camino": {
+      "pasos": [
+        {
+          "titulo": "Create your account",
+          "texto": "With your email and a password. We will send you an email to confirm it."
+        },
+        {
+          "titulo": "Choose your time",
+          "texto": "You will see the available times in your time zone and receive the Google Meet link by email."
+        },
+        {
+          "titulo": "Make the payment",
+          "texto": "By card or bank transfer, in your currency: Colombian pesos, Australian dollars or US dollars."
+        }
+      ],
+      "crear": "Create my account",
+      "yaTengo": "I already have an account: sign in",
+      "nota": "Your account is your private space: you see your appointments, payments and materials there."
     }
   },
   "recursos": {
@@ -445,7 +464,8 @@
       "boton": "Sign up",
       "prueba": "Test version: for now no data is saved.",
       "enviado": "Thank you. This is a test version: your sign-up has not been saved yet."
-    }
+    },
+    "sinEvento": "We are preparing the next free workshop. When it has a date, we will announce it here and on our social media."
   },
   "contacto": {
     "titulo": "Shall we talk?",
@@ -831,7 +851,8 @@
         "perfil": "My profile",
         "clave": "Change password",
         "escucha": "Brief listening",
-        "datosPago": "Payment details"
+        "datosPago": "Payment details",
+        "incorporacion": "Complete your profile"
       },
       "estados": {
         "programada": "Scheduled",
@@ -906,7 +927,14 @@
         "cancelar": "Cancel",
         "sinPacientes": "To create an appointment you need at least one active patient.",
         "citasDelRango": "Appointments in this period",
-        "vacioRango": "There are no appointments in this period."
+        "vacioRango": "There are no appointments in this period.",
+        "servicioCita": "Service",
+        "servicioSenderomente": "Senderomente services",
+        "servicioSesion": "Individual session · 50 min",
+        "servicioPropios": "Your approved services",
+        "pagoPrevioAyuda": "The patient gets a notice and pays on the platform. The appointment becomes \"paid\" when the payment is confirmed; until then they won't see the meeting link.",
+        "creadaPagada": "Appointment created. The patient already had credit: it is paid and they were notified.",
+        "creadaPorPagar": "Appointment created. The patient was notified: it stays pending until they pay on the platform."
       },
       "pacientes": {
         "titulo": "My patients",
@@ -1032,7 +1060,10 @@
           "cita_cancelada": "The appointment with {paciente} was cancelled ({fecha}).",
           "escucha_solicitada": "{paciente} asked for a brief listening session.",
           "material_completado": "{paciente} completed something you assigned.",
-          "otro": "You have a new notification."
+          "otro": "You have a new notification.",
+          "perfil_aprobado": "Your profile was approved. You can now use your full panel.",
+          "perfil_cambios": "Changes were requested on your profile. See the note in Complete your profile.",
+          "cita_pagada": "{paciente} paid for the appointment on {fecha}."
         }
       },
       "clave": {
@@ -1208,6 +1239,186 @@
         "recibidos": "Payments received",
         "sinPagos": "No payments recorded yet.",
         "pagadoEl": "paid on {fecha}"
+      },
+      "incorporacion": {
+        "titulo": "Complete your profile",
+        "intro": "To start seeing patients we need to get to know you. Complete these steps and send them for review: the Senderomente team reviews them and lets you know when your profile is approved. You can save as you go and come back any time.",
+        "progreso": "{n} of {total} steps done",
+        "estados": {
+          "invitado": "Invitation",
+          "en_construccion": "In progress",
+          "en_revision": "Under review",
+          "cambios": "Changes requested",
+          "aprobado": "Approved"
+        },
+        "notaCambios": "Review notes:",
+        "pasos": {
+          "datosPersonales": {
+            "titulo": "Training and registration",
+            "texto": "Your professional details. They are private: only the Senderomente team sees them."
+          },
+          "perfilPublico": {
+            "titulo": "Public profile",
+            "texto": "Photo, display name, introduction (at least 80 characters), types of care, specialties and languages. This is what patients will see."
+          },
+          "atencion": {
+            "titulo": "Schedule and link",
+            "texto": "Your time zone, your schedule and your Meet link (starting with https://)."
+          },
+          "bancarios": {
+            "titulo": "Bank details",
+            "texto": "The account you are paid into at the end of each month."
+          },
+          "condiciones": {
+            "titulo": "Collaboration terms",
+            "texto": "Read and accept them to see patients through the platform."
+          }
+        },
+        "campos": {
+          "formacion": "Degree and university",
+          "pais": "Country of training",
+          "registro": "Professional registration number",
+          "colegio": "Body that issues it",
+          "contacto": "Internal contact phone or WhatsApp"
+        },
+        "ayudas": {
+          "formacion": "For example: Psychologist, National University.",
+          "contacto": "Only the Senderomente team sees it, for operational matters."
+        },
+        "guardar": "Save details",
+        "guardando": "Saving…",
+        "guardado": "Done, saved.",
+        "ir": {
+          "perfil": "Go to My profile",
+          "datosPago": "Go to Payment details"
+        },
+        "listo": "Done",
+        "pendiente": "Pending",
+        "condiciones": {
+          "borrador": "Draft subject to review: it may change before launch. If it changes, you will be asked to accept it again.",
+          "parrafos": [
+            "1. Professional practice. I practise with my own professional judgement and I am responsible for my practice, my professional registration and the information I declare about my training.",
+            "2. Payments. Patients pay through the platform. Each month, once it has ended (Colombia time), I am paid by bank transfer to the account I registered, for the sessions held, the brief listening sessions attended and the tokens bought by my patients, plus any approved extras with their reason.",
+            "3. Deductions. The estimated card cost and a platform commission, currently {comision}%, are deducted from the amount charged. The commission is provisional: I will be told before any change.",
+            "4. Bank account. I am responsible for my bank details being correct. If I change them, the team may ask me to confirm them before paying.",
+            "5. Confidentiality. I keep professional secrecy and use my patients' information only for their care. I do not share it outside the platform.",
+            "6. Accuracy and suspension. My details are true and I will report any change. Senderomente may suspend my access if any detail proves false or if these terms are breached."
+          ],
+          "acepto": "I have read and accept the terms",
+          "aceptar": "Accept terms",
+          "aceptadas": "Accepted on {fecha}."
+        },
+        "enviar": "Send for review",
+        "enviando": "Sending…",
+        "enRevisionBoton": "Under review",
+        "enviado": "Your profile is under review. We will let you know when it is approved. If you need to change something, you can keep editing.",
+        "faltan": "Still to complete: {pasos}.",
+        "error": "We couldn't complete the action. Please try again.",
+        "estudios": {
+          "titulo": "Other studies",
+          "ayuda": "Postgraduate studies, courses, diplomas or certifications. Optional; the team sees them when reviewing your profile.",
+          "estudio": "Study or certification",
+          "institucion": "Institution",
+          "anio": "Year",
+          "agregar": "+ Add another study",
+          "quitar": "Remove"
+        },
+        "documento": {
+          "titulo": "Training and registration document",
+          "ayuda": "Upload your degree or professional registration, as a PDF or image (max 5 MB). It is private: only the Senderomente team sees it.",
+          "subir": "Upload document",
+          "reemplazar": "Replace document",
+          "ver": "View",
+          "quitar": "Remove",
+          "archivo": "Document",
+          "subiendo": "Uploading…",
+          "subido": "Document uploaded.",
+          "quitado": "Document removed.",
+          "errorArchivo": "The file must be a PDF, JPG, PNG or WEBP and at most 5 MB."
+        },
+        "serviciosPlataforma": {
+          "titulo": "Senderomente services and their cost",
+          "moneda": "View in",
+          "nombresMoneda": {
+            "COP": "Colombian pesos (COP)",
+            "AUD": "Australian dollar (AUD)",
+            "USD": "US dollar (USD)"
+          },
+          "intro": "This is what the platform offers patients. It is a summary: prices are what the patient pays.",
+          "servicios": {
+            "sesion": {
+              "nombre": "Individual session",
+              "texto": "50 minutes by video call."
+            },
+            "plan4": {
+              "nombre": "4-session plan",
+              "texto": "With a 5% discount."
+            },
+            "plan8": {
+              "nombre": "8-session plan",
+              "texto": "With a 10% discount."
+            },
+            "token": {
+              "nombre": "Brief listening (token)",
+              "texto": "Short support by chat or call."
+            }
+          },
+          "otroTitulo": "Do you offer another service?",
+          "otroTexto": "Suggest it here with its duration and cost (in pesos by default; you can choose another currency). It waits for the administrator's approval; if approved, it appears in your services at that cost.",
+          "nombre": "Service name",
+          "duracion": "Minutes",
+          "precio": "Cost ({moneda})",
+          "proponer": "Suggest service",
+          "enviando": "Sending…",
+          "retirar": "Withdraw",
+          "estados": {
+            "pendiente": "Awaiting administrator approval",
+            "aprobado": "Approved: it is now in your services",
+            "cancelado": "Cancelled by the administrator"
+          },
+          "errorDatos": "Check the name, the minutes (5 to 480) and the cost.",
+          "error": "We couldn't complete the action. Please try again.",
+          "enviada": "Your suggestion was sent. It is awaiting approval.",
+          "retirada": "Suggestion withdrawn.",
+          "notaAutomatica": "Dollar amounts are calculated from pesos using the automatic exchange rate (updated {fecha}). They may vary slightly from day to day.",
+          "notaRespaldo": "We couldn't get today's exchange rate: dollar amounts are approximate and will be recalculated as soon as possible.",
+          "monedaServicio": "Currency",
+          "ajustado": "Adjusted by the administrator"
+        },
+        "guia": {
+          "pasoDe": "Step {n} of {total}",
+          "porcentaje": "{n}% complete",
+          "atras": "Back",
+          "guardarContinuar": "Save and continue",
+          "continuar": "Continue",
+          "completar": "Complete",
+          "corto": {
+            "datos": "Training",
+            "perfil": "Profile and care",
+            "bancarios": "Bank details",
+            "condiciones": "Terms",
+            "revision": "Send"
+          },
+          "titulos": {
+            "datos": "Tell us about your training",
+            "perfil": "Create your profile and your care",
+            "bancarios": "Where do we pay you?",
+            "condiciones": "Collaboration terms",
+            "revision": "Review and send your profile"
+          },
+          "textos": {
+            "datos": "Your professional details are private: only the Senderomente team sees them. You can upload your degree or registration and add other studies.",
+            "perfil": "Photo, introduction, types of care, specialties, services, schedule and Meet link. This is what your patients will see.",
+            "bancarios": "The account you are paid into at the end of each month. Only you and the team see it.",
+            "condiciones": "Read them carefully and accept them to see patients through the platform.",
+            "revision": "Check that everything is ready. The team will review your profile and let you know when it is approved."
+          },
+          "faltaDatos": "Complete degree, country, registration, body and contact to continue.",
+          "faltaPerfil": "Still to complete: {pasos}.",
+          "revisaCampos": "Check the messages on the fields and try again.",
+          "todoListo": "All set! You can now send your profile for review.",
+          "faltaAun": "{n} steps still to complete."
+        }
       }
     },
     "panelPaciente": {
@@ -1308,7 +1519,22 @@
           "horarioNoDisponible": "That time is no longer available. Choose another.",
           "noEncontrada": "We couldn't find the appointment or it already changed. Reload the page.",
           "otro": "We couldn't complete the action. Try again."
-        }
+        },
+        "servicios": {
+          "titulo": "Choose a service",
+          "agendar": "Book",
+          "comprar": "Buy",
+          "escuchaNombre": "Brief listening (token)",
+          "escuchaDetalle": "Short support by chat or call, 10 minutes.",
+          "irEscucha": "Go to Brief listening",
+          "minutos": "{n} minutes",
+          "pagar": "Pay and book",
+          "agendarPagado": "Book",
+          "agendarServicioTitulo": "Choose the day and time for your service:",
+          "pagadosTitulo": "Paid services to book"
+        },
+        "porPagar": "Payment pending: pay to confirm your appointment and see the meeting link.",
+        "pagarCita": "Pay"
       },
       "perfil": {
         "titulo": "My details",
@@ -1354,7 +1580,9 @@
           "token_confirmado": "Your payment was confirmed: you now have 1 brief listening token.",
           "material_asignado": "Your professional assigned you a material or test.",
           "escucha_aceptada": "Your professional accepted your brief listening session. Join now.",
-          "otro": "You have a new notification."
+          "otro": "You have a new notification.",
+          "mi_cita_por_pagar": "Your professional scheduled an appointment on {fecha}. Pay for it in Payments to confirm it.",
+          "mi_cita_pagada": "Your appointment on {fecha} is paid. You can now see the meeting link."
         }
       },
       "clave": {
@@ -1464,7 +1692,10 @@
         "tokenTitulo": "Brief listening tokens",
         "tokenIntro": "On top of your free weekly token, you can buy extra tokens, one at a time: up to {max} per week. Each token gives you a 10-minute listening session.",
         "tokenSemana": "This week: {n} of {max} bought.",
-        "comprarToken": "Buy 1 token"
+        "comprarToken": "Buy 1 token",
+        "serviciosTitulo": "Your professional's services",
+        "serviciosTexto": "Pay for a service and then book it in My appointments.",
+        "serviciosMinutos": "{n} minutes"
       },
       "escucha": {
         "titulo": "Brief listening",
@@ -1605,6 +1836,20 @@
           }
         }
       }
+    },
+    "incorporacionEnlace": {
+      "titulo": "Welcome to Senderomente",
+      "saludo": "Hello {nombre},",
+      "texto": "You have been invited as a professional. Choose your password and complete your profile: it takes about 15 minutes and you can save and come back any time. The team reviews your profile before you can see patients.",
+      "necesitaras": [
+        "Your training and your professional registration number",
+        "A photo and a short introduction",
+        "Your schedule, services and Google Meet link",
+        "Your bank account details, for your monthly payment"
+      ],
+      "boton": "Get started",
+      "invalidoTitulo": "This link doesn't work",
+      "invalido": "The link has expired, has already been used or is not valid. Ask whoever invited you for a new one."
     }
   },
   "inicio": {

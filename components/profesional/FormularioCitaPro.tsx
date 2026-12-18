@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import SelectorHora from "@/components/SelectorHora";
 import { estilosBoton } from "@/components/Button";
-import { crearCitaNueva, enlaceValido } from "@/lib/profesional/datos";
+import { crearCitaProfesional } from "@/lib/acciones-citas-pro";
+import { usarTasas } from "@/components/usarTasas";
+import { convertir, esMoneda, PRECIO_SESION_COP } from "@/lib/pagos/precios";
+import { enlaceValido } from "@/lib/profesional/datos";
 import { fueraDeHorario } from "@/lib/profesional/horario";
 import type { ContextoPanel } from "@/lib/profesional/tipos";
 import { formatoDia, hoyEn, paredAUtc } from "@/lib/profesional/zona";
@@ -29,19 +32,33 @@ export default function FormularioCitaPro({
   const [paciente, setPaciente] = useState("");
   const [fecha, setFecha] = useState(dia ?? hoyEn(tz));
   const [hora, setHora] = useState("09:00");
+  const { tasas } = usarTasas();
   const [minutos, setMinutos] = useState(50);
-  const [servicio, setServicio] = useState("");
+  // "sesion" = sesión individual de Senderomente; "extra-N" = servicio aprobado N del profesional
+  const [servicio, setServicio] = useState("sesion");
   const [meet, setMeet] = useState(ctx.meet ?? "");
   const [monto, setMonto] = useState("");
-  const [estado, setEstado] = useState<"" | "creando" | "creada" | "error">("");
+  const [estado, setEstado] = useState<"" | "creando" | "pagada" | "porPagar" | "error">("");
+  const precioSesion = esMoneda(moneda) ? Math.round(convertir(PRECIO_SESION_COP, "COP", moneda, tasas)) : null;
+
+  // La sesión individual trae su precio de Senderomente desde el inicio.
+  useEffect(() => {
+    if (servicio === "sesion" && monto === "" && precioSesion != null) setMonto(String(precioSesion));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [precioSesion]);
 
   useEffect(() => {
     if (dia) setFecha(dia);
   }, [dia]);
 
-  function elegirServicio(i: string) {
-    setServicio(i);
-    const s = ctx.servicios[Number(i)];
+  function elegirServicio(v: string) {
+    setServicio(v);
+    if (v === "sesion") {
+      setMinutos(50);
+      setMonto(precioSesion == null ? "" : String(precioSesion));
+      return;
+    }
+    const s = ctx.servicios[Number(v.replace("extra-", ""))];
     if (s) {
       setMinutos(s.duracion);
       setMonto(s.precio == null ? "" : String(s.precio));
@@ -57,17 +74,20 @@ export default function FormularioCitaPro({
     }
     setEstado("creando");
     const inicio = paredAUtc(fecha, hora, tz);
-    const ok = await crearCitaNueva(ctx.sb, ctx.usuario.id, {
-      paciente_id: paciente,
+    const r = await crearCitaProfesional({
+      paciente,
       inicio: inicio.toISOString(),
-      fin: new Date(inicio.getTime() + minutos * 60000).toISOString(),
-      enlace_meet: meet.trim() || null,
+      minutos,
+      servicio,
+      enlaceMeet: meet.trim() || null,
       monto: importe,
     });
-    setEstado(ok ? "creada" : "error");
-    if (ok) {
+    if (r.codigo === "ok") {
+      setEstado(r.pagada ? "pagada" : "porPagar");
       setPaciente("");
       alCrear();
+    } else {
+      setEstado("error");
     }
   }
 
@@ -116,19 +136,24 @@ export default function FormularioCitaPro({
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {ctx.servicios.length > 0 && (
-              <label className={etiqueta + " sm:col-span-2"}>
-                {ta.servicio}
-                <select value={servicio} onChange={(e) => elegirServicio(e.target.value)} className={campo}>
-                  <option value="">{ta.sinServicio}</option>
-                  {ctx.servicios.map((s, i) => (
-                    <option key={`${s.nombre}-${i}`} value={i}>
-                      {s.nombre} · {s.duracion} min
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <label className={etiqueta + " sm:col-span-2"}>
+              {ta.servicioCita}
+              <select value={servicio} onChange={(e) => elegirServicio(e.target.value)} className={campo}>
+                <optgroup label={ta.servicioSenderomente}>
+                  <option value="sesion">{ta.servicioSesion}</option>
+                </optgroup>
+                {ctx.servicios.length > 0 && (
+                  <optgroup label={ta.servicioPropios}>
+                    {ctx.servicios.map((s, i) => (
+                      <option key={`${s.nombre}-${i}`} value={`extra-${i}`}>
+                        {s.nombre} · {s.duracion} min
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+              <span className="text-xs font-normal text-texto/70">{ta.pagoPrevioAyuda}</span>
+            </label>
             <label className={etiqueta}>
               {ta.duracion}
               <input
@@ -179,7 +204,8 @@ export default function FormularioCitaPro({
               {ta.cancelar}
             </button>
             <span role="status" className="text-sm font-medium text-oscuro">
-              {estado === "creada" && ta.creada}
+              {estado === "pagada" && ta.creadaPagada}
+              {estado === "porPagar" && ta.creadaPorPagar}
               {estado === "error" && ta.errorCrear}
             </span>
           </div>

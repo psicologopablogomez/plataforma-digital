@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import type { ResultadoCuenta } from "@/lib/acciones-cuentas";
 import type { Opcion } from "@/lib/opciones";
+import { COLUMNAS_INCORPORACION, type Incorporacion } from "@/lib/profesional/incorporacion";
 import { COLUMNAS_PERFIL_PRO, type ContextoPanel, type PerfilPro } from "@/lib/profesional/tipos";
 import { useAvisos } from "@/lib/profesional/usar-avisos";
 import { zonaDelNavegador, zonaValida } from "@/lib/profesional/zona";
@@ -15,12 +16,14 @@ import SeccionClave from "./SeccionClave";
 import SeccionDatosPago from "./SeccionDatosPago";
 import SeccionEscucha from "./SeccionEscucha";
 import SeccionHoy from "./SeccionHoy";
+import SeccionIncorporacion from "./SeccionIncorporacion";
+import ServiciosPlataforma from "./ServiciosPlataforma";
 import SeccionPacientes from "./SeccionPacientes";
 import SeccionPerfil from "./SeccionPerfil";
 import { plantilla } from "./estilos";
 
 const SECCIONES = ["hoy", "agenda", "pacientes", "escucha", "asistencia", "datosPago", "perfil", "clave"] as const;
-type Seccion = (typeof SECCIONES)[number];
+type Seccion = (typeof SECCIONES)[number] | "incorporacion";
 
 const PERFIL_VACIO: PerfilPro = {
   foto_ruta: null,
@@ -68,6 +71,7 @@ export default function PanelPro({
   const [seccion, setSeccion] = useState<Seccion>("hoy");
   const [perfil, setPerfil] = useState<PerfilPro | null>(null);
   const [nombre, setNombre] = useState("");
+  const [incorp, setIncorp] = useState<Incorporacion | null>(null);
   const [errorCarga, setErrorCarga] = useState(false);
   const [verAvisos, setVerAvisos] = useState(false);
   const avisos = useAvisos(sb, usuario.id);
@@ -77,9 +81,14 @@ export default function PanelPro({
     Promise.all([
       sb.from("perfiles").select("nombre").eq("id", usuario.id).maybeSingle(),
       sb.from("perfiles_profesionales").select(COLUMNAS_PERFIL_PRO).eq("id", usuario.id).maybeSingle(),
-    ]).then(([a, b]) => {
+      sb.from("incorporacion_profesional").select(COLUMNAS_INCORPORACION).eq("profesional_id", usuario.id).maybeSingle(),
+    ]).then(([a, b, c]) => {
       if (!activo) return;
       if (a.error || b.error) setErrorCarga(true);
+      const inc = (c.data as Incorporacion | null) ?? null;
+      setIncorp(inc);
+      // Quien aún está en incorporación empieza por su lista de pasos.
+      if (inc && inc.estado !== "aprobado") setSeccion("incorporacion");
       setNombre((a.data?.nombre as string | null) ?? "");
       setPerfil({ ...PERFIL_VACIO, ...((b.data as Partial<PerfilPro> | null) ?? {}) });
     });
@@ -110,6 +119,7 @@ export default function PanelPro({
 
   if (!perfil || !ctx) return <p className="text-center text-texto/80">{t.cargando}</p>;
   const tp = t.panelPro;
+  const lista: Seccion[] = incorp && incorp.estado !== "aprobado" ? ["incorporacion", ...SECCIONES] : [...SECCIONES];
 
   return (
     <div className="flex flex-col gap-6">
@@ -161,7 +171,7 @@ export default function PanelPro({
       )}
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        {SECCIONES.map((id) => (
+        {lista.map((id) => (
           <button
             key={id}
             type="button"
@@ -179,6 +189,17 @@ export default function PanelPro({
         ))}
       </div>
 
+      {seccion === "incorporacion" && incorp && (
+        <SeccionIncorporacion ctx={ctx} perfil={perfil} nombre={nombre} incorp={incorp}
+          alCambiar={setIncorp}
+          atenciones={atenciones}
+          especialidades={especialidades}
+          alGuardarPerfil={(nuevo, n) => {
+            setPerfil(nuevo);
+            setNombre(n);
+          }}
+        />
+      )}
       {seccion === "hoy" && <SeccionHoy ctx={ctx} alVerAgenda={() => setSeccion("agenda")} />}
       {seccion === "agenda" && <SeccionAgenda ctx={ctx} />}
       {seccion === "pacientes" && <SeccionPacientes ctx={ctx} acciones={acciones} />}
@@ -198,6 +219,7 @@ export default function PanelPro({
           }}
         />
       )}
+      {seccion === "perfil" && <ServiciosPlataforma ctx={ctx} />}
       {seccion === "clave" && <SeccionClave sb={sb} correo={usuario.correo} t={tp.clave} />}
     </div>
   );

@@ -1,7 +1,7 @@
 "use server";
 
 import { obtenerContexto, type Contexto } from "@/lib/auth";
-import { cancelarReserva, calConfigurado, crearReserva, horariosLibres, reprogramarReserva } from "@/lib/cal";
+import { cancelarReserva, calConfigurado, crearReserva, duracionesDeTipo, horariosLibres, reprogramarReserva } from "@/lib/cal";
 import { clienteAdmin } from "@/lib/supabase/admin";
 import { zonaValida } from "@/lib/profesional/zona";
 
@@ -92,25 +92,50 @@ export async function obtenerHorarios(desde: string, dias: number, zona: string,
 
 // ---------------- Agendar ----------------
 
-export async function agendarCita(inicio: string, zona: string, idioma: string, profesionalId?: string): Promise<ResultadoCita> {
+// Con loteServicio se agenda un servicio ya pagado (usa ESE crédito, con el profesional y la duración del
+// servicio). Sin él, se agenda una sesión individual con el saldo normal.
+export async function agendarCita(inicio: string, zona: string, idioma: string, profesionalId?: string, loteServicio?: string): Promise<ResultadoCita> {
   const ctx = await llamante();
   if (!ctx) return { codigo: "sinPermiso" };
   if (!calConfigurado()) return { codigo: "noConfigurado" };
   if (!fechaValida(inicio) || new Date(inicio).getTime() <= Date.now() || !zonaValida(zona)) return { codigo: "otro" };
   if (!(await consentimientoAceptado(ctx.id))) return { codigo: "consentimiento" };
 
-  const pro = await profesionalDelPaciente(ctx, profesionalId);
+  const sb = clienteAdmin();
+  let duracionServicio: number | null = null;
+  let profesionalElegido = profesionalId;
+  if (loteServicio) {
+    if (!/^[0-9a-f-]{36}$/i.test(loteServicio)) return { codigo: "otro" };
+    const { data: l } = await sb
+      .from("lotes_sesiones")
+      .select("profesional_id, servicio_duracion, servicio_nombre")
+      .eq("id", loteServicio)
+      .eq("paciente_id", ctx.id)
+      .maybeSingle();
+    if (!l?.servicio_nombre || !l.profesional_id) return { codigo: "noEncontrada" };
+    profesionalElegido = l.profesional_id as string;
+    duracionServicio = (l.servicio_duracion as number | null) ?? null;
+  }
+
+  const pro = await profesionalDelPaciente(ctx, profesionalElegido);
   if (!pro) return { codigo: "sinProfesional" };
   if (!pro.eventTypeId) return { codigo: "noConfigurado" };
 
-  const sb = clienteAdmin();
-  // 1) Se aparta 1 sesión del saldo (de forma atómica). Sin saldo no se reserva nada.
-  const { data: lote, error: e1 } = await sb.rpc("consumir_sesion", { p_paciente: ctx.id });
+  // 1) Se aparta 1 sesión (o 1 cita del servicio) de forma atómica. Sin saldo no se reserva nada.
+  const { data: lote, error: e1 } = loteServicio
+    ? await sb.rpc("consumir_servicio", { p_paciente: ctx.id, p_lote: loteServicio })
+    : await sb.rpc("consumir_sesion", { p_paciente: ctx.id });
   if (e1) return { codigo: "otro", detalle: e1.message };
   if (!lote) return { codigo: "sinSaldo" };
   const devolver = () => sb.rpc("devolver_sesion", { p_lote: lote, p_paciente: ctx.id });
 
   // 2) Se reserva en Cal.com. Si falla, la sesión vuelve al saldo.
+  // Si el servicio dura distinto a la cita normal y el tipo de cita lo admite, se reserva con esa duración.
+  let duracion: number | undefined;
+  if (duracionServicio) {
+    const d = await duracionesDeTipo(pro.eventTypeId);
+    if (d.normal !== duracionServicio && d.opciones.includes(duracionServicio)) duracion = duracionServicio;
+  }
   const reserva = await crearReserva({
     eventTypeId: pro.eventTypeId,
     inicio: new Date(inicio).toISOString(),
@@ -118,6 +143,7 @@ export async function agendarCita(inicio: string, zona: string, idioma: string, 
     correo: ctx.correo,
     zona,
     idioma: idioma === "en" ? "en" : "es",
+    duracion,
   });
   if (!reserva.ok) {
     await devolver();
@@ -229,4 +255,33 @@ export async function cancelarCita(citaId: string, opcion: "saldo" | "reembolso"
   if (tipo === "saldo") await sb.rpc("devolver_sesion", { p_lote: cita.lote_id, p_paciente: ctx.id });
   await avisarProfesional(cita.profesional_id as string, "cita_cancelada", ctx, cita.inicio as string);
   return { codigo: "ok" };
+}
+
+// ---------------- Servicios para elegir al agendar ----------------
+
+export type ServicioProfesional = { indice: number; nombre: string; duracion: number; precio: number | null; moneda: string };
+
+// Servicios APROBADOS del profesional del paciente (los que están en su perfil). Los cuatro estándar de
+// Senderomente no salen de aquí: son iguales para todos. El paciente no lee el perfil del profesional
+// directamente, así que se entrega solo nombre, duración y precio.
+export async function serviciosDelProfesional(): Promise<{ codigo: CodigoCita; servicios: ServicioProfesional[] }> {
+  const ctx = await llamante();
+  if (!ctx) return { codigo: "sinPermiso", servicios: [] };
+  const pro = await profesionalDelPaciente(ctx);
+  if (!pro) return { codigo: "ok", servicios: [] };
+  const { data } = await clienteAdmin().from("perfiles_profesionales").select("servicios, moneda").eq("id", pro.id).maybeSingle();
+  const lista = Array.isArray(data?.servicios) ? (data.servicios as { nombre?: unknown; duracion?: unknown; precio?: unknown }[]) : [];
+  const moneda = typeof data?.moneda === "string" ? data.moneda : "USD";
+  return {
+    codigo: "ok",
+    servicios: lista
+      .map((s, indice) => ({
+        indice,
+        nombre: typeof s.nombre === "string" ? s.nombre.slice(0, 80) : "",
+        duracion: Number(s.duracion) || 0,
+        precio: typeof s.precio === "number" ? s.precio : null,
+        moneda,
+      }))
+      .filter((s) => s.nombre && s.duracion > 0),
+  };
 }

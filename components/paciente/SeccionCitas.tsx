@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { estilosBoton } from "@/components/Button";
 import { botonChico } from "@/components/profesional/estilos";
-import { agendarCita, cancelarCita, reprogramarCita, type ResultadoCita } from "@/lib/acciones-citas-paciente";
+import { agendarCita, cancelarCita, reprogramarCita, serviciosDelProfesional, type ResultadoCita, type ServicioProfesional } from "@/lib/acciones-citas-paciente";
+import { usarTasas } from "@/components/usarTasas";
+import { convertir, cotizar, esMoneda, formatoMonto, monedaPorZona, type Producto } from "@/lib/pagos/precios";
 import { enlaceSeguro, SELECT_CITA_PACIENTE, type CitaPaciente, type ContextoPaciente } from "@/lib/paciente/tipos";
 import { COLOR_ESTADO, colorDe, ESTADOS } from "@/lib/profesional/tipos";
 import { claveDia, formatoDia, formatoHora } from "@/lib/profesional/zona";
@@ -21,17 +23,21 @@ function FilaCita({
   ctx,
   ahora,
   alAccion,
+  alPagar,
 }: {
   c: CitaPaciente;
   ctx: ContextoPaciente;
   ahora: number;
   alAccion?: (a: Accion) => void;
+  alPagar?: () => void;
 }) {
   const { t, tz, idioma } = ctx;
   const color = colorDe(c.estado);
   const prof = ctx.profesionales.get(c.profesional_id);
-  const link = enlaceSeguro(c.enlace_meet);
   const programada = c.estado === "programada" && c.fin >= new Date(ahora).toISOString();
+  // Una cita sin pagar no muestra el enlace de la reunión: se habilita al pagar.
+  const sinPago = programada && c.pago_estado === "pendiente" && !c.lote_id;
+  const link = sinPago ? null : enlaceSeguro(c.enlace_meet);
   const conPlazo = new Date(c.inicio).getTime() - ahora >= 24 * HORA;
   const restantes = MAX_REPROGRAMACIONES - c.reprogramaciones;
   return (
@@ -45,7 +51,15 @@ function FilaCita({
               {formatoHora(c.inicio, tz, idioma)}–{formatoHora(c.fin, tz, idioma)}
             </span>
           </p>
-          {prof && <p className="text-sm text-texto/80">{prof}</p>}
+          {prof && (
+            <p className="text-sm text-texto/80">
+              {prof}
+              {c.servicio_nombre ? ` · ${c.servicio_nombre}` : ""}
+            </p>
+          )}
+          {sinPago && (
+            <p className="mt-1 text-sm font-semibold text-amber-900">{t.citas.porPagar}</p>
+          )}
           {c.estado === "cancelada" && c.cancelacion_tipo && (
             <p className="text-sm text-texto/70">{t.citas.cancelacion[c.cancelacion_tipo as keyof typeof t.citas.cancelacion]}</p>
           )}
@@ -54,6 +68,11 @@ function FilaCita({
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${color.etiqueta}`}>
             {t.citas.estados[c.estado as keyof typeof t.citas.estados] ?? c.estado}
           </span>
+          {sinPago && alPagar && (
+            <button type="button" onClick={alPagar} className={estilosBoton("principal", "py-2 text-sm")}>
+              {t.citas.pagarCita}
+            </button>
+          )}
           {programada && link && (
             <a href={link} target="_blank" rel="noopener noreferrer" className={estilosBoton("principal", "py-2 text-sm")}>
               {t.citas.entrar}
@@ -89,7 +108,7 @@ function FilaCita({
 
 // Mis citas: próximas e historial en la zona horaria de la persona. Agenda con su saldo de sesiones,
 // reprograma (máximo 2, hasta 24 horas antes) y cancela (con más de 24 horas elige saldo o reembolso).
-export default function SeccionCitas({ ctx }: { ctx: ContextoPaciente }) {
+export default function SeccionCitas({ ctx, alIr }: { ctx: ContextoPaciente; alIr: (s: "pagos" | "escucha") => void }) {
   const { t, tz, sb, usuario } = ctx;
   const tc = t.citas;
   const [citas, setCitas] = useState<CitaPaciente[] | null>(null);
@@ -100,22 +119,31 @@ export default function SeccionCitas({ ctx }: { ctx: ContextoPaciente }) {
   const [opcion, setOpcion] = useState<"saldo" | "reembolso">("saldo");
   const [ocupado, setOcupado] = useState(false);
   const [n, setN] = useState(0);
+  const { tasas } = usarTasas();
+  const moneda = monedaPorZona(tz);
+  const [extras, setExtras] = useState<ServicioProfesional[]>([]);
+  const [elegido, setElegido] = useState<"sesion" | null>(null);
+  const [creditos, setCreditos] = useState<{ id: string; servicio_nombre: string; servicio_duracion: number; profesional_id: string; vence_en: string | null }[]>([]);
+  const [agendandoServicio, setAgendandoServicio] = useState<{ id: string; profesional_id: string } | null>(null);
   const ahora = useMemo(() => Date.now(), [n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let activo = true;
     Promise.all([
       sb.from("citas").select(SELECT_CITA_PACIENTE).eq("paciente_id", usuario.id).order("inicio", { ascending: false }).limit(200),
-      sb.from("lotes_sesiones").select("total, usadas, vence_en").eq("paciente_id", usuario.id),
+      sb.from("lotes_sesiones").select("id, total, usadas, vence_en, servicio_nombre, servicio_duracion, profesional_id").eq("paciente_id", usuario.id),
     ]).then(([a, b]) => {
       if (!activo) return;
       setError(Boolean(a.error));
       setCitas((a.data as unknown as CitaPaciente[]) ?? []);
       const ahoraIso = new Date().toISOString();
-      setSaldo(
-        ((b.data as { total: number; usadas: number; vence_en: string | null }[] | null) ?? [])
-          .filter((l) => !l.vence_en || l.vence_en > ahoraIso)
-          .reduce((s, l) => s + (l.total - l.usadas), 0),
+      type LoteFila = { id: string; total: number; usadas: number; vence_en: string | null; servicio_nombre: string | null; servicio_duracion: number | null; profesional_id: string | null };
+      const vigentes = ((b.data as LoteFila[] | null) ?? []).filter((l) => (!l.vence_en || l.vence_en > ahoraIso) && l.total - l.usadas > 0);
+      setSaldo(vigentes.filter((l) => !l.servicio_nombre).reduce((s, l) => s + (l.total - l.usadas), 0));
+      setCreditos(
+        vigentes
+          .filter((l) => l.servicio_nombre && l.profesional_id)
+          .map((l) => ({ id: l.id, servicio_nombre: l.servicio_nombre as string, servicio_duracion: l.servicio_duracion ?? 0, profesional_id: l.profesional_id as string, vence_en: l.vence_en })),
       );
     });
     return () => {
@@ -123,12 +151,36 @@ export default function SeccionCitas({ ctx }: { ctx: ContextoPaciente }) {
     };
   }, [sb, usuario.id, n]);
 
+  useEffect(() => {
+    let activo = true;
+    serviciosDelProfesional()
+      .then((r) => {
+        if (activo) setExtras(r.servicios);
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, [n]);
+
   const recargar = useCallback(() => setN((x) => x + 1), []);
   const textoCodigo = (r: ResultadoCita) => tc.errores[r.codigo as keyof typeof tc.errores] ?? tc.errores.otro;
 
   async function agendar(inicio: string) {
     const r = await agendarCita(inicio, tz, ctx.idioma);
     if (r.codigo === "ok") {
+      setAccion(null);
+      setAviso(tc.exito.agendada);
+      recargar();
+    }
+    return r;
+  }
+
+  async function agendarServicioPagado(inicio: string) {
+    if (!agendandoServicio) return { codigo: "otro" } as ResultadoCita;
+    const r = await agendarCita(inicio, tz, ctx.idioma, agendandoServicio.profesional_id, agendandoServicio.id);
+    if (r.codigo === "ok") {
+      setAgendandoServicio(null);
       setAccion(null);
       setAviso(tc.exito.agendada);
       recargar();
@@ -196,6 +248,7 @@ export default function SeccionCitas({ ctx }: { ctx: ContextoPaciente }) {
               type="button"
               onClick={() => {
                 setAviso("");
+                setElegido(null);
                 setAccion({ tipo: "agendar" });
               }}
               className={estilosBoton("principal", "py-2")}
@@ -205,16 +258,120 @@ export default function SeccionCitas({ ctx }: { ctx: ContextoPaciente }) {
           )}
         </div>
 
-        {accion?.tipo === "agendar" &&
-          (saldo === 0 ? (
-            <div className="rounded-xl bg-naranja/15 p-4 text-sm font-medium text-oscuro">
-              <p>{tc.sinSaldo}</p>
-              <button type="button" onClick={() => setAccion(null)} className={botonChico + " mt-3"}>
+        {agendandoServicio && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-oscuro">{tc.servicios.agendarServicioTitulo}</p>
+            <SelectorHorario
+              ctx={ctx}
+              profesionalId={agendandoServicio.profesional_id}
+              textoConfirmar={tc.confirmarAgendar}
+              alConfirmar={agendarServicioPagado}
+              alCancelar={() => setAgendandoServicio(null)}
+            />
+          </div>
+        )}
+
+        {creditos.length > 0 && !agendandoServicio && (
+          <div className="flex flex-col gap-2 rounded-xl bg-turquesa/10 p-4">
+            <p className="font-semibold text-oscuro">{tc.servicios.pagadosTitulo}</p>
+            <ul className="flex flex-col gap-2">
+              {creditos.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                  <span>
+                    <span className="font-semibold text-oscuro">{c.servicio_nombre}</span> · {plantilla(tc.servicios.minutos, { n: c.servicio_duracion })}
+                  </span>
+                  <button type="button" onClick={() => { setAviso(""); setAccion(null); setAgendandoServicio({ id: c.id, profesional_id: c.profesional_id }); }} className={estilosBoton("principal", "py-2")}>
+                    {tc.servicios.agendarPagado}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {accion?.tipo === "agendar" && elegido === null && !agendandoServicio && (
+          <div className="flex flex-col gap-3">
+            <p className="font-semibold text-oscuro">{tc.servicios.titulo}</p>
+            <ul className="flex flex-col divide-y divide-oscuro/10 rounded-xl bg-fondo">
+              {(["sesion", "plan4", "plan8"] as Producto[]).map((id) => {
+                const p = t.pagos.productos[id as "sesion" | "plan4" | "plan8"];
+                return (
+                  <li key={id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <span>
+                      <span className="font-semibold text-oscuro">{p.nombre}</span>
+                      <span className="block text-sm text-texto/80">{p.detalle}</span>
+                      <span className="text-sm font-bold text-oscuro">{formatoMonto(cotizar(id, moneda, tasas).total, moneda, ctx.idioma)}</span>
+                    </span>
+                    {id === "sesion" ? (
+                      <button type="button" onClick={() => setElegido("sesion")} className={estilosBoton("principal", "py-2")}>
+                        {tc.servicios.agendar}
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => alIr("pagos")} className={botonChico}>
+                        {tc.servicios.comprar}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+              <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <span>
+                  <span className="font-semibold text-oscuro">{tc.servicios.escuchaNombre}</span>
+                  <span className="block text-sm text-texto/80">{tc.servicios.escuchaDetalle}</span>
+                  <span className="text-sm font-bold text-oscuro">{formatoMonto(cotizar("token", moneda, tasas).total, moneda, ctx.idioma)}</span>
+                </span>
+                <button type="button" onClick={() => alIr("escucha")} className={botonChico}>
+                  {tc.servicios.irEscucha}
+                </button>
+              </li>
+              {extras.map((s) => {
+                const pagado = creditos.find((c) => c.servicio_nombre === s.nombre && c.servicio_duracion === s.duracion);
+                return (
+                  <li key={s.indice} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <span>
+                      <span className="font-semibold text-oscuro">{s.nombre}</span>
+                      <span className="block text-sm text-texto/80">{plantilla(tc.servicios.minutos, { n: s.duracion })}</span>
+                      {s.precio != null && esMoneda(s.moneda) && (
+                        <span className="text-sm font-bold text-oscuro">{formatoMonto(convertir(s.precio, s.moneda, moneda, tasas), moneda, ctx.idioma)}</span>
+                      )}
+                    </span>
+                    {pagado ? (
+                      <button type="button" onClick={() => setAgendandoServicio({ id: pagado.id, profesional_id: pagado.profesional_id })} className={estilosBoton("principal", "py-2")}>
+                        {tc.servicios.agendarPagado}
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => alIr("pagos")} className={botonChico}>
+                        {tc.servicios.pagar}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <div>
+              <button type="button" onClick={() => setAccion(null)} className={botonChico}>
                 {tc.volver}
               </button>
             </div>
+          </div>
+        )}
+
+        {accion?.tipo === "agendar" &&
+          elegido === "sesion" &&
+          (saldo === 0 ? (
+            <div className="rounded-xl bg-naranja/15 p-4 text-sm font-medium text-oscuro">
+              <p>{tc.sinSaldo}</p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <button type="button" onClick={() => alIr("pagos")} className={estilosBoton("principal", "py-2")}>
+                  {tc.servicios.comprar}
+                </button>
+                <button type="button" onClick={() => setElegido(null)} className={botonChico}>
+                  {tc.volver}
+                </button>
+              </div>
+            </div>
           ) : (
-            <SelectorHorario ctx={ctx} textoConfirmar={tc.confirmarAgendar} alConfirmar={agendar} alCancelar={() => setAccion(null)} />
+            <SelectorHorario ctx={ctx} textoConfirmar={tc.confirmarAgendar} alConfirmar={agendar} alCancelar={() => setElegido(null)} />
           ))}
 
         {accion?.tipo === "reprogramar" && (
@@ -277,6 +434,7 @@ export default function SeccionCitas({ ctx }: { ctx: ContextoPaciente }) {
                 c={c}
                 ctx={ctx}
                 ahora={ahora}
+                alPagar={() => alIr("pagos")}
                 alAccion={(a) => {
                   setAviso("");
                   setOpcion("saldo");

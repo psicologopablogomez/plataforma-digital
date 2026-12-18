@@ -1,9 +1,8 @@
 import { notFound } from "next/navigation";
-import { getDictionary, isLocale } from "@/lib/i18n";
+import { getDictionary, hayEvento, isLocale } from "@/lib/i18n";
 import { tituloPagina } from "@/lib/metadata";
 import { estilosBoton } from "@/components/Button";
 import FormularioPrueba, { type CampoFormulario } from "@/components/FormularioPrueba";
-import Relleno from "@/components/Relleno";
 import Seccion from "@/components/Seccion";
 
 export function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
@@ -20,6 +19,7 @@ export default async function Eventos({
   const t = getDictionary(lang);
   const e = t.eventos;
   const ev = t.inicio.evento; // el mismo evento que se ve en el Inicio
+  const programado = hayEvento(t);
 
   const campos: CampoFormulario[] = [
     { id: "nombre", label: e.form.nombre, tipo: "text", requerido: true },
@@ -27,6 +27,19 @@ export default async function Eventos({
     { id: "pais", label: e.form.pais, tipo: "text", requerido: true },
     { id: "whatsapp", label: e.form.whatsapp, tipo: "tel", requerido: false },
   ];
+
+  if (!programado) {
+    return (
+      <main>
+        <Seccion ancho="max-w-3xl">
+          <div className="text-center">
+            <h1 className="font-editorial text-3xl text-oscuro sm:text-5xl">{e.titulo}</h1>
+            <p className="mt-4 text-lg text-texto/80">{e.sinEvento}</p>
+          </div>
+        </Seccion>
+      </main>
+    );
+  }
 
   return (
     <main>
@@ -52,7 +65,7 @@ export default async function Eventos({
             </li>
             <li>
               <span className="font-semibold">{ev.etiquetaFecha}:</span>{" "}
-              <Relleno texto={ev.fecha} />
+              {ev.fecha}
             </li>
             <li>
               <span className="font-semibold">{ev.etiquetaCosto}:</span> {ev.costo}

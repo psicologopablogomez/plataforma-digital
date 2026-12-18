@@ -87,11 +87,14 @@ export async function crearReserva(datos: {
   correo: string;
   zona: string;
   idioma: "es" | "en";
+  // Duración distinta a la normal del tipo de cita (solo si ese tipo la admite; ver duracionesDeTipo).
+  duracion?: number;
 }): Promise<RespuestaCal<ReservaCal>> {
   const r = await llamar("POST", "/bookings", VERSION_RESERVAS, {
     cuerpo: {
       start: datos.inicio,
       eventTypeId: datos.eventTypeId,
+      ...(datos.duracion ? { lengthInMinutes: datos.duracion } : {}),
       attendee: { name: datos.nombre, email: datos.correo, timeZone: datos.zona, language: datos.idioma },
       metadata: { origen: "senderomente" },
     },
@@ -115,4 +118,15 @@ export async function cancelarReserva(uid: string, motivo: string): Promise<Resp
     cuerpo: { cancellationReason: motivo.slice(0, 200) },
   });
   return r.ok ? { ok: true, datos: null } : r;
+}
+
+// Duraciones que admite un tipo de cita: la normal y, si las tiene, las opciones. Si no se puede
+// consultar, se devuelve vacío y la reserva usa la duración normal del tipo.
+export async function duracionesDeTipo(eventTypeId: number): Promise<{ normal: number | null; opciones: number[] }> {
+  const r = await llamar("GET", `/event-types/${eventTypeId}`, "2024-06-14");
+  if (!r.ok) return { normal: null, opciones: [] };
+  const o = (r.datos ?? {}) as { lengthInMinutes?: unknown; lengthInMinutesOptions?: unknown };
+  const normal = typeof o.lengthInMinutes === "number" ? o.lengthInMinutes : null;
+  const opciones = Array.isArray(o.lengthInMinutesOptions) ? o.lengthInMinutesOptions.filter((n): n is number => typeof n === "number") : [];
+  return { normal, opciones };
 }

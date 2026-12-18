@@ -3,7 +3,6 @@
 import { useState } from "react";
 import AbrirTestButton from "./AbrirTestButton";
 import { estilosBoton } from "./Button";
-import Relleno from "./Relleno";
 
 type Filtro = "todos" | "test" | "guia";
 
@@ -23,21 +22,18 @@ export default function RecursosLista({
   tarjetas,
   filtros,
   tipos,
-  pendiente,
 }: {
   tarjetas: TarjetaRecurso[];
   filtros: { todos: string; tests: string; guias: string };
   tipos: { test: string; guia: string };
-  pendiente: string;
 }) {
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const visibles = tarjetas.filter((t) => filtro === "todos" || t.tipo === filtro);
-  const hayPendientes = visibles.some((t) => t.tipo === "guia" && !t.descarga);
 
   const pestanas: { id: Filtro; texto: string }[] = [
     { id: "todos", texto: filtros.todos },
     { id: "test", texto: filtros.tests },
-    { id: "guia", texto: filtros.guias },
+    ...(tarjetas.some((t) => t.tipo === "guia") ? [{ id: "guia" as Filtro, texto: filtros.guias }] : []),
   ];
 
   return (
@@ -112,11 +108,6 @@ export default function RecursosLista({
         ))}
       </ul>
 
-      {hayPendientes && (
-        <p className="mt-4 text-center text-sm">
-          <Relleno texto={pendiente} />
-        </p>
-      )}
     </div>
   );
 }

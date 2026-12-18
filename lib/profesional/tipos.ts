@@ -27,11 +27,12 @@ export type Cita = {
   pago_estado: "pendiente" | "pagado";
   pago_metodo: string | null;
   pagado_en: string | null;
+  servicio_nombre: string | null;
   paciente: Persona;
 };
 
 export const SELECT_CITA =
-  "id, inicio, fin, tipo, estado, paciente_id, enlace_meet, monto, pago_estado, pago_metodo, pagado_en, paciente:perfiles!paciente_id(nombre, correo)";
+  "id, inicio, fin, tipo, estado, paciente_id, enlace_meet, monto, pago_estado, pago_metodo, pagado_en, servicio_nombre, paciente:perfiles!paciente_id(nombre, correo)";
 
 export type Servicio = { nombre: string; duracion: number; precio: number | null };
 

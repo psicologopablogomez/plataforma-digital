@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requerirRol } from "@/lib/auth";
+import { clienteAdmin } from "@/lib/supabase/admin";
 import { cerrarSesion } from "@/lib/acciones";
 import { cambiarActivo, crearPaciente, restablecerClave } from "@/lib/acciones-cuentas";
 import { getDictionary, isLocale } from "@/lib/i18n";
@@ -21,8 +22,15 @@ export default async function Profesional({ params }: { params: Promise<{ lang: 
   const ctx = await requerirRol(lang, "profesional");
   const t = getDictionary(lang);
 
+  // Primera vez que entra una persona invitada: el enlace de invitación deja de servir.
+  try {
+    await clienteAdmin().from("incorporacion_profesional").update({ estado: "en_construccion" }).eq("profesional_id", ctx.id).eq("estado", "invitado");
+  } catch {
+    // sin llave del servidor no se cambia nada
+  }
+
   return (
-    <main className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
+    <main className="panel-ancho mx-auto max-w-6xl px-4 py-12 sm:py-16">
       <h1 className="mb-8 text-center font-editorial text-3xl text-oscuro sm:text-5xl">
         {t.miEspacio.roles.profesional}
       </h1>

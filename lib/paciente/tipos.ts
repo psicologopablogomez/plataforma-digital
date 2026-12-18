@@ -18,10 +18,11 @@ export type CitaPaciente = {
   reprogramaciones: number;
   lote_id: string | null;
   cancelacion_tipo: string | null;
+  servicio_nombre: string | null;
 };
 
 export const SELECT_CITA_PACIENTE =
-  "id, inicio, fin, estado, enlace_meet, monto, pago_estado, profesional_id, reprogramaciones, lote_id, cancelacion_tipo";
+  "id, inicio, fin, estado, enlace_meet, monto, pago_estado, profesional_id, reprogramaciones, lote_id, cancelacion_tipo, servicio_nombre";
 
 export type PerfilPaciente = {
   nombre: string | null;

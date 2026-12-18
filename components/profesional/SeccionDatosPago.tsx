@@ -12,7 +12,7 @@ const VACIO: Datos = { pais: "CO", titular: "", banco: "", tipo_cuenta: "", nume
 
 // Datos bancarios del profesional para el pago mensual, y los pagos que ya recibió.
 // Las reglas RLS solo dejan leerlos al propio profesional y al superadministrador.
-export default function SeccionDatosPago({ ctx }: { ctx: ContextoPanel }) {
+export default function SeccionDatosPago({ ctx, alGuardar }: { ctx: ContextoPanel; alGuardar?: () => void }) {
   const { sb, usuario, idioma, t } = ctx;
   const td = t.datosPago;
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -55,6 +55,7 @@ export default function SeccionDatosPago({ ctx }: { ctx: ContextoPanel }) {
     });
     setOcupado(false);
     setAviso(error ? td.error : td.guardado);
+    if (!error) alGuardar?.();
   }
 
   const campos: { k: Exclude<keyof Datos, "pais">; max: number }[] = [

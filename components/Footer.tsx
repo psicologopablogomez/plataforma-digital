@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { site } from "@/config/site";
-import type { Dictionary, Locale } from "@/lib/i18n";
+import { hayEvento, isPlaceholder, type Dictionary, type Locale } from "@/lib/i18n";
 import { Correo, NumeroWhatsApp } from "./DatosContacto";
 import Enlace from "./EnlaceExterno";
 
@@ -16,7 +16,7 @@ export default function Footer({
     { href: `/${lang}/nosotros`, texto: t.nav.nosotros },
     { href: `/${lang}/servicios`, texto: t.nav.servicios },
     { href: `/${lang}/recursos`, texto: t.nav.recursos },
-    { href: `/${lang}/eventos`, texto: t.nav.eventos },
+    ...(hayEvento(t) ? [{ href: `/${lang}/eventos`, texto: t.nav.eventos }] : []),
     { href: `/${lang}/preguntas-frecuentes`, texto: t.nav.preguntas },
     { href: `/${lang}/contacto`, texto: t.nav.contacto },
   ];
@@ -62,9 +62,11 @@ export default function Footer({
             <li>
               <Enlace nombre="Facebook" url={site.links.facebook} />
             </li>
-            <li>
-              <Enlace nombre="TikTok" url={site.links.tiktok} />
-            </li>
+            {!isPlaceholder(site.links.tiktok) && (
+              <li>
+                <Enlace nombre="TikTok" url={site.links.tiktok} />
+              </li>
+            )}
           </ul>
 
           <p className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide opacity-70">
