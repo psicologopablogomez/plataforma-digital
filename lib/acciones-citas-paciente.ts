@@ -259,7 +259,15 @@ export async function cancelarCita(citaId: string, opcion: "saldo" | "reembolso"
 
 // ---------------- Servicios para elegir al agendar ----------------
 
-export type ServicioProfesional = { indice: number; nombre: string; duracion: number; precio: number | null; moneda: string };
+export type ServicioProfesional = {
+  profesionalId: string;
+  profesional: string;
+  indice: number;
+  nombre: string;
+  duracion: number;
+  precio: number | null;
+  moneda: string;
+};
 
 // Servicios APROBADOS del profesional del paciente (los que están en su perfil). Los cuatro estándar de
 // Senderomente no salen de aquí: son iguales para todos. El paciente no lee el perfil del profesional
@@ -267,21 +275,34 @@ export type ServicioProfesional = { indice: number; nombre: string; duracion: nu
 export async function serviciosDelProfesional(): Promise<{ codigo: CodigoCita; servicios: ServicioProfesional[] }> {
   const ctx = await llamante();
   if (!ctx) return { codigo: "sinPermiso", servicios: [] };
-  const pro = await profesionalDelPaciente(ctx);
-  if (!pro) return { codigo: "ok", servicios: [] };
-  const { data } = await clienteAdmin().from("perfiles_profesionales").select("servicios, moneda").eq("id", pro.id).maybeSingle();
-  const lista = Array.isArray(data?.servicios) ? (data.servicios as { nombre?: unknown; duracion?: unknown; precio?: unknown }[]) : [];
-  const moneda = typeof data?.moneda === "string" ? data.moneda : "USD";
-  return {
-    codigo: "ok",
-    servicios: lista
-      .map((s, indice) => ({
+  const sb = clienteAdmin();
+  // De TODOS sus profesionales (sin alta), cada servicio con el nombre de quien lo ofrece.
+  const { data: asig } = await sb.from("asignaciones").select("profesional_id").eq("paciente_id", ctx.id).is("alta_en", null);
+  const ids = (asig ?? []).map((a) => a.profesional_id as string);
+  if (ids.length === 0) return { codigo: "ok", servicios: [] };
+  const [perfiles, datos] = await Promise.all([
+    sb.from("perfiles").select("id, nombre").in("id", ids),
+    sb.from("perfiles_profesionales").select("id, servicios, moneda").in("id", ids),
+  ]);
+  const nombres = new Map((perfiles.data ?? []).map((p) => [p.id as string, ((p.nombre as string | null) ?? "").trim()]));
+  const servicios: ServicioProfesional[] = [];
+  for (const d of datos.data ?? []) {
+    const lista = Array.isArray(d.servicios) ? (d.servicios as { nombre?: unknown; duracion?: unknown; precio?: unknown }[]) : [];
+    const moneda = typeof d.moneda === "string" ? d.moneda : "USD";
+    lista.forEach((s, indice) => {
+      const nombre = typeof s.nombre === "string" ? s.nombre.slice(0, 80) : "";
+      const duracion = Number(s.duracion) || 0;
+      if (!nombre || duracion <= 0) return;
+      servicios.push({
+        profesionalId: d.id as string,
+        profesional: nombres.get(d.id as string) ?? "",
         indice,
-        nombre: typeof s.nombre === "string" ? s.nombre.slice(0, 80) : "",
-        duracion: Number(s.duracion) || 0,
+        nombre,
+        duracion,
         precio: typeof s.precio === "number" ? s.precio : null,
         moneda,
-      }))
-      .filter((s) => s.nombre && s.duracion > 0),
-  };
+      });
+    });
+  }
+  return { codigo: "ok", servicios };
 }

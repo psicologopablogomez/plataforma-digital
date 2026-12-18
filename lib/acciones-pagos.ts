@@ -73,14 +73,14 @@ async function crearRegistro(ctx: Contexto, producto: string, moneda: string, me
 
 // Un servicio adicional del profesional se pide como "servicio-<posición en su lista>". El precio sale de
 // SU lista (en la moneda de su perfil) y se convierte a la moneda del paciente con la tasa del momento.
-const SERVICIO = /^servicio-(\d{1,2})$/;
+const SERVICIO = /^servicio-([0-9a-f-]{36})-(\d{1,2})$/i;
 
-async function crearRegistroServicio(ctx: Contexto, indice: number, moneda: string, metodo: "stripe" | "transferencia") {
+async function crearRegistroServicio(ctx: Contexto, proId: string, indice: number, moneda: string, metodo: "stripe" | "transferencia") {
   if (!esMoneda(moneda)) return null;
   const sb = clienteAdmin();
-  const { data: asig } = await sb.from("asignaciones").select("profesional_id").eq("paciente_id", ctx.id).is("alta_en", null);
-  const proId = asig?.[0]?.profesional_id as string | undefined;
-  if (!proId) return null;
+  // Solo servicios de un profesional que el paciente tiene asignado (sin alta)
+  const { data: asig } = await sb.from("asignaciones").select("profesional_id").eq("paciente_id", ctx.id).eq("profesional_id", proId).is("alta_en", null);
+  if (!asig || asig.length === 0) return null;
   const { data: pp } = await sb.from("perfiles_profesionales").select("servicios, moneda").eq("id", proId).maybeSingle();
   const lista = Array.isArray(pp?.servicios) ? (pp.servicios as { nombre?: unknown; duracion?: unknown; precio?: unknown }[]) : [];
   const s = lista[indice];
@@ -121,7 +121,7 @@ export async function iniciarPagoTarjeta(producto: string, moneda: string, lang:
   if (!stripeConfigurado()) return { codigo: "noConfigurado" };
   if (await demasiadosPendientes(ctx.id)) return { codigo: "limite" };
 
-  const reg = servicio ? await crearRegistroServicio(ctx, Number(servicio[1]), moneda, "stripe") : await crearRegistro(ctx, producto, moneda, "stripe");
+  const reg = servicio ? await crearRegistroServicio(ctx, servicio[1], Number(servicio[2]), moneda, "stripe") : await crearRegistro(ctx, producto, moneda, "stripe");
   if (!reg) return { codigo: "invalido" };
   if ("limiteTokens" in reg) return { codigo: "limiteTokens" };
   if ("error" in reg) return { codigo: "otro", detalle: reg.error };
@@ -157,7 +157,7 @@ export async function iniciarTransferencia(producto: string, moneda: string): Pr
   const servicio = SERVICIO.exec(producto);
   if ((!servicio && !esProducto(producto)) || !esMoneda(moneda)) return { codigo: "invalido" };
   if (await demasiadosPendientes(ctx.id)) return { codigo: "limite" };
-  const reg = servicio ? await crearRegistroServicio(ctx, Number(servicio[1]), moneda, "transferencia") : await crearRegistro(ctx, producto, moneda, "transferencia");
+  const reg = servicio ? await crearRegistroServicio(ctx, servicio[1], Number(servicio[2]), moneda, "transferencia") : await crearRegistro(ctx, producto, moneda, "transferencia");
   if (!reg) return { codigo: "invalido" };
   if ("limiteTokens" in reg) return { codigo: "limiteTokens" };
   if ("error" in reg) return { codigo: "otro", detalle: reg.error };

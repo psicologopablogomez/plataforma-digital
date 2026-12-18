@@ -325,11 +325,12 @@ export default function SeccionCitas({ ctx, alIr }: { ctx: ContextoPaciente; alI
                 </button>
               </li>
               {extras.map((s) => {
-                const pagado = creditos.find((c) => c.servicio_nombre === s.nombre && c.servicio_duracion === s.duracion);
+                const pagado = creditos.find((c) => c.servicio_nombre === s.nombre && c.servicio_duracion === s.duracion && c.profesional_id === s.profesionalId);
                 return (
-                  <li key={s.indice} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <li key={`${s.profesionalId}-${s.indice}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <span>
                       <span className="font-semibold text-oscuro">{s.nombre}</span>
+                      {s.profesional && <span className="block text-xs text-texto/70">{s.profesional}</span>}
                       <span className="block text-sm text-texto/80">{plantilla(tc.servicios.minutos, { n: s.duracion })}</span>
                       {s.precio != null && esMoneda(s.moneda) && (
                         <span className="text-sm font-bold text-oscuro">{formatoMonto(convertir(s.precio, s.moneda, moneda, tasas), moneda, ctx.idioma)}</span>

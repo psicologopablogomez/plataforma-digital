@@ -329,11 +329,12 @@ export default function SeccionPagos({ ctx, retorno }: { ctx: ContextoPaciente; 
             <p className="text-sm text-texto/80">{tp.serviciosTexto}</p>
             <div className="grid gap-4 md:grid-cols-3">
               {extras.map((x) => {
-                const clave = `servicio-${x.indice}`;
+                const clave = `servicio-${x.profesionalId}-${x.indice}`;
                 const precio = esMoneda(x.moneda) && x.precio != null ? convertir(x.precio, x.moneda, moneda, tasas) : null;
                 return (
                   <div key={clave} className="flex flex-col gap-2 rounded-xl border border-azul/30 bg-fondo p-4">
                     <p className="font-bold text-oscuro">{x.nombre}</p>
+                    {x.profesional && <p className="text-xs text-texto/70">{x.profesional}</p>}
                     <p className="text-sm text-texto/80">{plantilla(tp.serviciosMinutos, { n: x.duracion })}</p>
                     {precio != null && <p className="text-2xl font-bold text-oscuro">{formatoMonto(precio, moneda, idioma)}</p>}
                     <button
