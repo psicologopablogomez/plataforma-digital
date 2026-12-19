@@ -219,6 +219,10 @@ export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
   const [fallo, setFallo] = useState(false);
   const [editando, setEditando] = useState<"nueva" | EntradaDiario | null>(null);
   const [borrando, setBorrando] = useState<string | null>(null);
+  // entrada -> ids de los profesionales con quienes está compartida
+  const [comparticiones, setComparticiones] = useState<Record<string, string[]>>({});
+  const [compartiendo, setCompartiendo] = useState<string | null>(null);
+  const [errorCompartir, setErrorCompartir] = useState(false);
   const [aviso, setAviso] = useState("");
   const [n, setN] = useState(0);
   const recargar = useCallback(() => setN((x) => x + 1), []);
@@ -242,20 +246,37 @@ export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
   useEffect(() => {
     if (!consentido) return;
     let activo = true;
-    sb.from("diario_entradas")
-      .select(SELECT_ENTRADA)
-      .eq("paciente_id", usuario.id)
-      .order("ocurrio_en", { ascending: false })
-      .limit(200)
-      .then(({ data, error }) => {
-        if (!activo) return;
-        setFallo(Boolean(error));
-        setEntradas((data as unknown as EntradaDiario[] | null) ?? []);
-      });
+    Promise.all([
+      sb.from("diario_entradas").select(SELECT_ENTRADA).eq("paciente_id", usuario.id).order("ocurrio_en", { ascending: false }).limit(200),
+      sb.from("diario_compartidas").select("entrada_id, profesional_id"),
+    ]).then(([e, c]) => {
+      if (!activo) return;
+      setFallo(Boolean(e.error || c.error));
+      setEntradas((e.data as unknown as EntradaDiario[] | null) ?? []);
+      const mapa: Record<string, string[]> = {};
+      for (const x of (c.data as { entrada_id: string; profesional_id: string }[] | null) ?? []) (mapa[x.entrada_id] ??= []).push(x.profesional_id);
+      setComparticiones(mapa);
+    });
     return () => {
       activo = false;
     };
   }, [sb, usuario.id, consentido, n]);
+
+  // Compartir o dejar de compartir una entrada con uno de MIS profesionales.
+  async function alternarCompartir(entrada: string, profesional: string, compartir: boolean) {
+    setErrorCompartir(false);
+    const { error } = compartir
+      ? await sb.from("diario_compartidas").insert({ entrada_id: entrada, profesional_id: profesional })
+      : await sb.from("diario_compartidas").delete().eq("entrada_id", entrada).eq("profesional_id", profesional);
+    if (error) {
+      setErrorCompartir(true);
+      return;
+    }
+    setComparticiones((m) => {
+      const actual = m[entrada] ?? [];
+      return { ...m, [entrada]: compartir ? [...actual, profesional] : actual.filter((p) => p !== profesional) };
+    });
+  }
 
   async function borrar(id: string) {
     const { error } = await sb.from("diario_entradas").delete().eq("id", id);
@@ -368,6 +389,44 @@ export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
                   </p>
                 )}
                 {e.texto && <p className="whitespace-pre-wrap break-words">{e.texto}</p>}
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  <span className={(comparticiones[e.id] ?? []).length > 0 ? "font-semibold text-oscuro" : "text-texto/70"}>
+                    {(comparticiones[e.id] ?? []).length > 0
+                      ? plantilla(td.compartidaCon, { nombres: (comparticiones[e.id] ?? []).map((p) => ctx.profesionales.get(p) ?? "").filter(Boolean).join(", ") })
+                      : td.privada}
+                  </span>
+                  <button type="button" onClick={() => { setErrorCompartir(false); setCompartiendo(compartiendo === e.id ? null : e.id); }} aria-expanded={compartiendo === e.id} className={botonChico}>
+                    {compartiendo === e.id ? td.cerrarCompartir : td.compartir}
+                  </button>
+                </div>
+                {compartiendo === e.id && (
+                  <div className="flex flex-col gap-2 rounded-xl bg-fondo p-3">
+                    {ctx.profesionales.size === 0 ? (
+                      <p className="text-sm text-texto/80">{td.sinProfesionales}</p>
+                    ) : (
+                      <>
+                        <p className="text-sm font-semibold text-oscuro">{td.compartirTitulo}</p>
+                        {[...ctx.profesionales.entries()].map(([id, nombre]) => (
+                          <label key={id} className="flex min-h-11 items-center gap-3 text-sm text-oscuro">
+                            <input
+                              type="checkbox"
+                              checked={(comparticiones[e.id] ?? []).includes(id)}
+                              onChange={(ev) => alternarCompartir(e.id, id, ev.target.checked)}
+                              className="h-5 w-5"
+                            />
+                            {nombre}
+                          </label>
+                        ))}
+                        <p className="text-xs text-texto/70">{td.compartirAyuda}</p>
+                      </>
+                    )}
+                    {errorCompartir && (
+                      <p role="alert" className="text-sm font-medium text-oscuro">
+                        {td.errorCompartir}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {borrando === e.id && (
                   <div className="flex flex-wrap items-center gap-3 rounded-xl bg-fondo p-3">
                     <p className="text-sm font-semibold text-oscuro">{td.confirmarBorrar}</p>

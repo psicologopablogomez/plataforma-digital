@@ -8,6 +8,7 @@ import { archivarPaciente, guardarNombrePaciente } from "@/lib/profesional/datos
 import { formatoMonto, nombreDe, type Asignado, type ContextoPanel } from "@/lib/profesional/tipos";
 import { useCitas, usePacientes } from "@/lib/profesional/usar-citas";
 import { formatoDia } from "@/lib/profesional/zona";
+import DiarioPaciente from "./DiarioPaciente";
 import MaterialesPaciente from "./MaterialesPaciente";
 import FormularioNuevoPaciente from "./FormularioNuevoPaciente";
 import TarjetaCita from "./TarjetaCita";
@@ -268,6 +269,8 @@ function FichaPaciente({
           )}
 
           <MaterialesPaciente paciente={a.paciente_id} ctx={ctx} archivado={archivado} />
+
+          {!archivado && <DiarioPaciente paciente={a.paciente_id} ctx={ctx} />}
 
           <div>
             <h4 className="font-bold text-oscuro">{tp.historial}</h4>

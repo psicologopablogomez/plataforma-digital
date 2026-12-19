@@ -1063,7 +1063,8 @@
           "otro": "You have a new notification.",
           "perfil_aprobado": "Your profile was approved. You can now use your full panel.",
           "perfil_cambios": "Changes were requested on your profile. See the note in Complete your profile.",
-          "cita_pagada": "{paciente} paid for the appointment on {fecha}."
+          "cita_pagada": "{paciente} paid for the appointment on {fecha}.",
+          "diario_compartido": "{paciente} shared a journal entry with you."
         }
       },
       "clave": {
@@ -1418,6 +1419,38 @@
           "revisaCampos": "Check the messages on the fields and try again.",
           "todoListo": "All set! You can now send your profile for review.",
           "faltaAun": "{n} steps still to complete."
+        }
+      },
+      "diario": {
+        "titulo": "Shared journal",
+        "mostrar": "View shared entries",
+        "ocultar": "Hide",
+        "intro": "Entries this patient chose to share with you. Read-only: you cannot edit or delete them. If the patient stops sharing an entry or is discharged, it stops appearing here.",
+        "vacio": "This patient has not shared any journal entries yet.",
+        "error": "We couldn't load the shared journal.",
+        "nuevo": "New",
+        "editada": "Edited",
+        "compartidaEl": "Shared on {fecha}",
+        "intensidad": "Intensity",
+        "situacion": "Situation",
+        "pensamiento": "Thought",
+        "emociones": {
+          "tristeza": "Sadness",
+          "ansiedad": "Anxiety",
+          "rabia": "Anger",
+          "miedo": "Fear",
+          "culpa": "Guilt",
+          "verguenza": "Shame",
+          "alegria": "Joy",
+          "calma": "Calm",
+          "esperanza": "Hope",
+          "gratitud": "Gratitude",
+          "soledad": "Loneliness",
+          "cansancio": "Tiredness",
+          "frustracion": "Frustration",
+          "confusion": "Confusion",
+          "alivio": "Relief",
+          "orgullo": "Pride"
         }
       }
     },
@@ -1911,7 +1944,15 @@
         "confirmarBorrar": "Delete this entry? This cannot be undone.",
         "siBorrar": "Yes, delete",
         "borrada": "Entry deleted.",
-        "errorBorrar": "We couldn't delete the entry."
+        "errorBorrar": "We couldn't delete the entry.",
+        "compartir": "Share",
+        "cerrarCompartir": "Done",
+        "privada": "Private: only you see it",
+        "compartidaCon": "Shared with: {nombres}",
+        "compartirTitulo": "Share this entry with:",
+        "compartirAyuda": "They can only read it; they cannot edit or delete it. You can stop sharing at any time.",
+        "sinProfesionales": "You don't have assigned professionals to share with yet.",
+        "errorCompartir": "We couldn't change what is shared. Please try again."
       }
     },
     "incorporacionEnlace": {

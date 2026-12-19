@@ -1063,7 +1063,8 @@
           "otro": "Tienes un aviso nuevo.",
           "perfil_aprobado": "Tu perfil fue aprobado. Ya puedes usar tu panel completo.",
           "perfil_cambios": "Se pidieron cambios en tu perfil. Revisa la nota en Completa tu perfil.",
-          "cita_pagada": "{paciente} pagó la cita del {fecha}."
+          "cita_pagada": "{paciente} pagó la cita del {fecha}.",
+          "diario_compartido": "{paciente} compartió contigo una entrada de su diario."
         }
       },
       "clave": {
@@ -1418,6 +1419,38 @@
           "revisaCampos": "Revisa los mensajes en los campos y vuelve a intentarlo.",
           "todoListo": "¡Todo listo! Ya puedes enviar tu perfil a revisión.",
           "faltaAun": "Todavía faltan {n} pasos por completar."
+        }
+      },
+      "diario": {
+        "titulo": "Diario compartido",
+        "mostrar": "Ver entradas compartidas",
+        "ocultar": "Ocultar",
+        "intro": "Entradas que este paciente decidió compartir contigo. Son de solo lectura: no puedes editarlas ni borrarlas. Si el paciente deja de compartir una entrada o recibe el alta, deja de aparecer aquí.",
+        "vacio": "Este paciente todavía no ha compartido entradas de su diario.",
+        "error": "No pudimos cargar el diario compartido.",
+        "nuevo": "Nuevo",
+        "editada": "Editada",
+        "compartidaEl": "Compartida el {fecha}",
+        "intensidad": "Intensidad",
+        "situacion": "Situación",
+        "pensamiento": "Pensamiento",
+        "emociones": {
+          "tristeza": "Tristeza",
+          "ansiedad": "Ansiedad",
+          "rabia": "Rabia",
+          "miedo": "Miedo",
+          "culpa": "Culpa",
+          "verguenza": "Vergüenza",
+          "alegria": "Alegría",
+          "calma": "Calma",
+          "esperanza": "Esperanza",
+          "gratitud": "Gratitud",
+          "soledad": "Soledad",
+          "cansancio": "Cansancio",
+          "frustracion": "Frustración",
+          "confusion": "Confusión",
+          "alivio": "Alivio",
+          "orgullo": "Orgullo"
         }
       }
     },
@@ -1911,7 +1944,15 @@
         "confirmarBorrar": "¿Borrar esta entrada? No se puede deshacer.",
         "siBorrar": "Sí, borrar",
         "borrada": "Entrada borrada.",
-        "errorBorrar": "No pudimos borrar la entrada."
+        "errorBorrar": "No pudimos borrar la entrada.",
+        "compartir": "Compartir",
+        "cerrarCompartir": "Listo",
+        "privada": "Privada: solo tú la ves",
+        "compartidaCon": "Compartida con: {nombres}",
+        "compartirTitulo": "Compartir esta entrada con:",
+        "compartirAyuda": "Solo pueden leerla; no pueden editarla ni borrarla. Puedes dejar de compartir cuando quieras.",
+        "sinProfesionales": "Todavía no tienes profesionales asignados con quienes compartir.",
+        "errorCompartir": "No pudimos cambiar lo compartido. Inténtalo de nuevo."
       }
     },
     "incorporacionEnlace": {
