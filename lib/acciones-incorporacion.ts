@@ -1,5 +1,6 @@
 "use server";
 
+import { avisarAlEquipo } from "@/lib/correo";
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { obtenerContexto, type Contexto } from "@/lib/auth";
@@ -136,7 +137,9 @@ export async function enviarARevision(): Promise<ResultadoIncorporacion> {
     .from("incorporacion_profesional")
     .update({ estado: "en_revision", enviado_en: new Date().toISOString() })
     .eq("profesional_id", ctx.id);
-  return error ? { codigo: "otro" } : { codigo: "ok" };
+  if (error) return { codigo: "otro" };
+  await avisarAlEquipo("Un perfil profesional espera revisión", `${(perfil.data?.nombre as string | null) || "Un profesional"} envió su perfil a revisión. Entra a Admin → Profesionales para aprobarlo o pedir cambios.`);
+  return { codigo: "ok" };
 }
 
 // El superadministrador aprueba el perfil o pide cambios (con una nota que el profesional ve). Solo actúa

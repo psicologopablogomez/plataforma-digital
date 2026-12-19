@@ -6,6 +6,12 @@ export const site = {
   name: "Senderomente", // provisional: puede cambiar a "Sendera"
   domain: "senderomente.com",
   email: "contacto@senderomente.com",
+  // Correos de Google Workspace: contacto (público y envío), citas (respuestas de citas y pagos), equipo (avisos internos).
+  correos: {
+    contacto: "contacto@senderomente.com",
+    citas: "citas@senderomente.com",
+    equipo: "equipo@senderomente.com",
+  },
   whatsapp: "+61404712121", // WhatsApp Business
   sessionMinutes: 50,
 

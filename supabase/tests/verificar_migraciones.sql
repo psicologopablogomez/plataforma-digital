@@ -204,4 +204,6 @@ select
     and exists (select 1 from pg_trigger where tgname = 'diario_avisar_compartida' and not tgisinternal)
   ) as o7_diario,
   -- 20261234: un solo aviso al compartir varias entradas
-  (pg_get_functiondef('public.diario_avisar_compartida()'::regprocedure) like '%interval ''1 hour''%') as o8_diario_un_aviso;
+  (pg_get_functiondef('public.diario_avisar_compartida()'::regprocedure) like '%interval ''1 hour''%') as o8_diario_un_aviso,
+  -- 20261235: correos de avisos
+  exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'avisos' and column_name = 'correo_enviado_en') as o9_correo_avisos;

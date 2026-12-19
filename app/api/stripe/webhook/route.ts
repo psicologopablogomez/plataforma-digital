@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { aUnidadMenor, firmaValida } from "@/lib/stripe";
 import { clienteAdmin } from "@/lib/supabase/admin";
+import { avisarAlEquipo } from "@/lib/correo";
 
 // Aviso de Stripe cuando un pago termina. Es la ÚNICA forma de acreditar sesiones con tarjeta:
 // el navegador del paciente nunca decide si un pago se hizo. Se verifica la firma, y que el monto
@@ -55,7 +56,9 @@ export async function POST(req: Request) {
         },
         { onConflict: "stripe_session_id", ignoreDuplicates: true },
       );
-    return e ? NextResponse.json({ error: "guardar" }, { status: 500 }) : NextResponse.json({ recibido: true });
+    if (e) return NextResponse.json({ error: "guardar" }, { status: 500 });
+    await avisarAlEquipo("Pago sin identificar en Stripe", "Llegó un pago hecho por un enlace público que no se pudo vincular a ningún paciente. Vincúlalo en Admin → Pagos.");
+    return NextResponse.json({ recibido: true });
   }
 
   const sb = clienteAdmin();
@@ -68,6 +71,7 @@ export async function POST(req: Request) {
 
   if (s.amount_total !== aUnidadMenor(Number(pago.monto_total)) || s.currency?.toUpperCase() !== pago.moneda) {
     await sb.from("pagos").update({ nota: "El monto o la moneda de Stripe no coinciden. Revisar a mano." }).eq("id", pagoId);
+    await avisarAlEquipo("Un pago de Stripe no coincide", `El pago ${pagoId} llegó con un monto o moneda distinto al esperado. Revísalo en Admin → Pagos.`);
     return NextResponse.json({ recibido: true });
   }
 
