@@ -11,6 +11,10 @@ import AbrirTestEnlace from "@/components/AbrirTestEnlace";
 import Seccion from "@/components/Seccion";
 import ProfessionalCard from "@/components/ProfessionalCard";
 import { profesionales } from "@/config/profesionales";
+import { site } from "@/config/site";
+import { isPlaceholder } from "@/lib/i18n";
+import { obtenerResenasGoogle } from "@/lib/google-resenas";
+import ResenasGoogle from "@/components/ResenasGoogle";
 
 // Página de inicio (esquema 6.1). Las fotos las sube Juan Pablo a
 // /public/images/inicio/: mientras tanto se usan fondos de color.
@@ -41,6 +45,10 @@ export default async function Home({
   // Las 4 preguntas más importantes, tomadas de la lista completa (content "faq.items"):
   // solo para problemas graves, cómo son las sesiones, primera cita y urgencias.
   const faqDestacadas = [0, 1, 3, 11].map((n) => t.faq.items[n]);
+  // Reseñas de Google: solo si ya están la llave y el lugar (si no, esta parte no se muestra).
+  const google = await obtenerResenasGoogle(lang);
+  const urlResena = site.links.googleResena;
+  const hayEnlaceResena = !isPlaceholder(urlResena);
 
   return (
     <main>
@@ -190,35 +198,56 @@ export default async function Home({
         />
       </Seccion>
 
-      {/* 7. Recursos gratuitos */}
-      <Seccion titulo={i.recursos.titulo} fondo="suave">
-        <ul className="grid gap-4 md:grid-cols-3">
-          {i.recursos.items.map((item, n) => (n === 0 || hayGuias) && (
-            <li
-              key={item.titulo}
-              className="flex flex-col gap-3 rounded-2xl bg-white p-6 shadow-sm"
-            >
-              <span className="w-fit rounded-full bg-turquesa/20 px-3 py-1 text-xs font-bold uppercase text-oscuro">
-                {item.tipo}
-              </span>
-              <h3 className="text-lg font-bold text-oscuro">{item.titulo}</h3>
-              {item.linea && <p className="text-sm text-texto/80">{item.linea}</p>}
-              <div className="mt-auto pt-2">
-                {n === 0 ? (
-                  <AbrirTestButton variante="contorno" className="w-full">
-                    {item.boton}
-                  </AbrirTestButton>
-                ) : (
-                  <Button href={`${base}/recursos`} variante="contorno" className="w-full">
-                    {i.recursos.verEnRecursos}
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-6 text-center">
-          <Button href={`${base}/recursos`}>{i.recursos.todos}</Button>
+      {/* 7. Recursos gratuitos y preguntas frecuentes, lado a lado para ocupar menos pantalla */}
+      <Seccion fondo="suave">
+        <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
+          <div>
+            <h2 className="mb-5 font-editorial text-2xl text-oscuro">{i.recursos.titulo}</h2>
+            <ul className="flex flex-col gap-3">
+              {i.recursos.items.map((item, n) => (n === 0 || hayGuias) && (
+                <li key={item.titulo} className="flex flex-col gap-1 rounded-xl bg-white p-4 shadow-sm">
+                  <span className="w-fit rounded-full bg-turquesa/20 px-3 py-0.5 text-xs font-bold uppercase text-oscuro">
+                    {item.tipo}
+                  </span>
+                  <p className="font-semibold text-oscuro">{item.titulo}</p>
+                  {item.linea && <p className="text-sm text-texto/80">{item.linea}</p>}
+                  {n === 0 ? (
+                    <AbrirTestEnlace className="mt-1 min-h-11 w-fit text-left text-sm font-semibold text-azul underline-offset-4 hover:underline">
+                      {item.boton} →
+                    </AbrirTestEnlace>
+                  ) : (
+                    <Link href={`${base}/recursos`} className="mt-1 inline-flex min-h-11 w-fit items-center text-sm font-semibold text-azul underline-offset-4 hover:underline">
+                      {i.recursos.verEnRecursos} →
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4">
+              <Button href={`${base}/recursos`} variante="contorno">
+                {i.recursos.todos}
+              </Button>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="mb-5 font-editorial text-2xl text-oscuro">{i.faq.titulo}</h2>
+            <div className="flex flex-col gap-3">
+              {faqDestacadas.map((item) => (
+                <details key={item.p} className="group rounded-xl bg-white p-4 shadow-sm open:shadow-md">
+                  <summary className="-my-2.5 cursor-pointer list-none py-2.5 font-semibold text-oscuro marker:hidden hover:text-azul">
+                    {item.p}
+                  </summary>
+                  <p className="mt-3 text-texto/80">{item.r}</p>
+                </details>
+              ))}
+            </div>
+            <div className="mt-4">
+              <Button href={`${base}/preguntas-frecuentes`} variante="contorno">
+                {i.faq.todas}
+              </Button>
+            </div>
+          </div>
         </div>
       </Seccion>
 
@@ -245,27 +274,41 @@ export default async function Home({
 
       )}
 
-      {/* 9. Preguntas frecuentes (las 4 más importantes) */}
-      <Seccion titulo={i.faq.titulo} fondo="suave">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3">
-          {faqDestacadas.map((item) => (
-            <details
-              key={item.p}
-              className="group rounded-xl bg-white p-5 shadow-sm open:shadow-md"
-            >
-              <summary className="-my-2.5 cursor-pointer list-none py-2.5 font-semibold text-oscuro marker:hidden hover:text-azul">
-                {item.p}
-              </summary>
-              <p className="mt-3 text-texto/80">{item.r}</p>
-            </details>
-          ))}
-        </div>
-        <div className="mt-6 text-center">
-          <Button href={`${base}/preguntas-frecuentes`} variante="contorno">
-            {i.faq.todas}
-          </Button>
-        </div>
-      </Seccion>
+      {/* 9. Google: reseñas que rotan e invitación a dejar la tuya (solo aparece si hay datos) */}
+      {(google || hayEnlaceResena) && (
+        <Seccion titulo={i.google.titulo}>
+          <div className="mx-auto flex max-w-5xl flex-col items-center gap-6">
+            {google && (
+              <>
+                <p className="text-center text-sm text-texto/80">
+                  <span className="font-bold text-oscuro">{google.puntaje.toFixed(1)}</span> ★ ·{" "}
+                  {i.google.totalResenas.replace("{n}", String(google.total))} ·{" "}
+                  {google.urlMapa ? (
+                    <a href={google.urlMapa} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-azul">
+                      Google
+                    </a>
+                  ) : (
+                    "Google"
+                  )}
+                </p>
+                <div className="w-full">
+                  <ResenasGoogle resenas={google.resenas} anterior={i.google.anterior} siguiente={i.google.siguiente} etiqueta={i.google.titulo} />
+                </div>
+              </>
+            )}
+            {hayEnlaceResena && (
+              <a
+                href={urlResena}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center rounded-full border border-azul px-6 py-3 text-center text-base font-semibold text-azul hover:bg-azul hover:text-white"
+              >
+                {i.google.dejar}
+              </a>
+            )}
+          </div>
+        </Seccion>
+      )}
 
       {/* 10. Cierre */}
       <section className="bg-gradient-to-br from-oscuro to-azul text-white">

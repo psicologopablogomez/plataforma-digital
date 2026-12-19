@@ -2104,6 +2104,13 @@
     },
     "cierre": {
       "boton": "Book your first session"
+    },
+    "google": {
+      "titulo": "What people say on Google",
+      "totalResenas": "{n} reviews",
+      "anterior": "Previous review",
+      "siguiente": "Next review",
+      "dejar": "Leave us a review on Google"
     }
   },
   "especialidades": {

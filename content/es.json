@@ -2104,6 +2104,13 @@
     },
     "cierre": {
       "boton": "Agenda tu primera cita"
+    },
+    "google": {
+      "titulo": "Lo que dicen en Google",
+      "totalResenas": "{n} reseñas",
+      "anterior": "Reseña anterior",
+      "siguiente": "Reseña siguiente",
+      "dejar": "Déjanos tu reseña en Google"
     }
   },
   "especialidades": {

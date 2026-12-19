@@ -28,6 +28,8 @@ export const site = {
     facebook: "https://www.facebook.com/people/Senderomente/61596785103836/",
     instagram: "https://www.instagram.com/senderomente/",
     tiktok: "[[POR DEFINIR]]",
+    // Enlace para dejar una reseña en Google (se copia desde el perfil de empresa de Google).
+    googleResena: "[[POR DEFINIR: enlace para dejar reseña en Google]]",
   },
 
   // Las líneas de ayuda en crisis por país están en config/crisis.ts.
