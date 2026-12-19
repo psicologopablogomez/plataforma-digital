@@ -190,7 +190,7 @@ export default function MaterialesPaciente({ paciente, ctx, archivado }: { pacie
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-bold text-oscuro">{tm.tituloSeccion}</h4>
+        <h3 className="font-bold text-oscuro">{tm.tituloSeccion}</h3>
         {!archivado && (
           <button type="button" onClick={() => setNuevo((v) => !v)} aria-expanded={nuevo} className={botonChico}>
             {nuevo ? tm.cancelar : tm.nuevo}

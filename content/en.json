@@ -1952,7 +1952,21 @@
         "compartirTitulo": "Share this entry with:",
         "compartirAyuda": "They can only read it; they cannot edit or delete it. You can stop sharing at any time.",
         "sinProfesionales": "You don't have assigned professionals to share with yet.",
-        "errorCompartir": "We couldn't change what is shared. Please try again."
+        "errorCompartir": "We couldn't change what is shared. Please try again.",
+        "resumenTitulo": "Weekly summary",
+        "resumenAyuda": "Only counts and averages of what you recorded; it is not an interpretation or a diagnosis.",
+        "semanaDel": "Week of {inicio} to {fin}",
+        "entradasN": "Entries: {n}",
+        "promedio": "Average intensity: {p}/10",
+        "prepararTitulo": "Prepare my session",
+        "prepararIntro": "Choose the entries you want to bring to your next session and with which professional. They will be shared with them so they can read them.",
+        "prepararProfesional": "Professional",
+        "prepararEntradas": "Entries from the last 30 days",
+        "yaCompartida": "already shared",
+        "prepararBoton": "Share the selected",
+        "prepararListo": "Done: you shared {n} entries with {nombre}.",
+        "prepararNinguna": "Choose at least one entry that is not already shared.",
+        "prepararVacio": "You have no entries from the last 30 days."
       }
     },
     "incorporacionEnlace": {

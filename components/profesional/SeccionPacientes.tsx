@@ -273,7 +273,7 @@ function FichaPaciente({
           {!archivado && <DiarioPaciente paciente={a.paciente_id} ctx={ctx} />}
 
           <div>
-            <h4 className="font-bold text-oscuro">{tp.historial}</h4>
+            <h3 className="font-bold text-oscuro">{tp.historial}</h3>
             {historial.cargando ? (
               <p className="mt-2 text-texto/80">{t.cargando}</p>
             ) : citas.length === 0 ? (

@@ -209,6 +209,160 @@ function FormularioEntrada({
 }
 
 // ---------------------------------------------------------------------------------------------
+// Resumen por semana: solo conteos y promedios de lo que la persona registró (no interpreta nada).
+// ---------------------------------------------------------------------------------------------
+const lunesDe = (clave: string) => {
+  const d = new Date(`${clave}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+const masDias = (clave: string, n: number) => {
+  const d = new Date(`${clave}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+function ResumenSemanal({ entradas, ctx }: { entradas: EntradaDiario[]; ctx: ContextoPaciente }) {
+  const td = ctx.t.diario;
+  const { tz, idioma } = ctx;
+  const semanas = new Map<string, EntradaDiario[]>();
+  for (const e of entradas) {
+    const l = lunesDe(claveDia(e.ocurrio_en, tz));
+    semanas.set(l, [...(semanas.get(l) ?? []), e]);
+  }
+  const lista = [...semanas.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 4);
+  const corto = (c: string) => formatoDia(c, idioma, { day: "numeric", month: "short" });
+  return (
+    <section className={tarjeta + " flex flex-col gap-3"}>
+      <h3 className="text-lg font-bold text-oscuro">{td.resumenTitulo}</h3>
+      <p className="text-sm text-texto/80">{td.resumenAyuda}</p>
+      <ul className="flex flex-col gap-3">
+        {lista.map(([lunes, es]) => {
+          const conteo = new Map<Emocion, number>();
+          for (const e of es) for (const x of e.emociones) conteo.set(x, (conteo.get(x) ?? 0) + 1);
+          const top = [...conteo.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+          const promedio = es.reduce((s, e) => s + e.intensidad, 0) / es.length;
+          return (
+            <li key={lunes} className="flex flex-col gap-2 rounded-xl bg-fondo p-4">
+              <p className="font-semibold text-oscuro">{plantilla(td.semanaDel, { inicio: corto(lunes), fin: corto(masDias(lunes, 6)) })}</p>
+              <p className="text-sm text-texto">
+                {plantilla(td.entradasN, { n: es.length })} · {plantilla(td.promedio, { p: promedio.toFixed(1) })}
+              </p>
+              <p className="flex flex-wrap gap-2 text-sm">
+                {top.map(([x, n]) => (
+                  <span key={x} className="rounded-full bg-turquesa/20 px-3 py-1 font-semibold text-oscuro">
+                    {td.emociones[x]} ×{n}
+                  </span>
+                ))}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Preparar mi sesión: elegir entradas recientes y compartirlas con un profesional concreto.
+// ---------------------------------------------------------------------------------------------
+function PrepararSesion({
+  entradas,
+  comparticiones,
+  ctx,
+  alCompartir,
+  alCerrar,
+}: {
+  entradas: EntradaDiario[];
+  comparticiones: Record<string, string[]>;
+  ctx: ContextoPaciente;
+  alCompartir: (entradas: string[], profesional: string) => Promise<boolean>;
+  alCerrar: () => void;
+}) {
+  const td = ctx.t.diario;
+  const profesionales = [...ctx.profesionales.entries()];
+  const [profesional, setProfesional] = useState(profesionales[0]?.[0] ?? "");
+  const [elegidas, setElegidas] = useState<string[]>([]);
+  const [mensaje, setMensaje] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const desde = Date.now() - 30 * 24 * 3600000;
+  const recientes = entradas.filter((e) => new Date(e.ocurrio_en).getTime() >= desde).slice(0, 20);
+  const yaCompartida = (id: string) => (comparticiones[id] ?? []).includes(profesional);
+  const dia = (iso: string) => formatoDia(claveDia(iso, ctx.tz), ctx.idioma, { day: "numeric", month: "short" });
+
+  async function compartir() {
+    const ids = elegidas.filter((id) => !yaCompartida(id));
+    if (ids.length === 0) {
+      setMensaje(td.prepararNinguna);
+      return;
+    }
+    setOcupado(true);
+    const ok = await alCompartir(ids, profesional);
+    setOcupado(false);
+    setElegidas([]);
+    setMensaje(ok ? plantilla(td.prepararListo, { n: ids.length, nombre: ctx.profesionales.get(profesional) ?? "" }) : td.errorCompartir);
+  }
+
+  return (
+    <section className={tarjeta + " flex flex-col gap-4"}>
+      <h3 className="text-lg font-bold text-oscuro">{td.prepararTitulo}</h3>
+      {profesionales.length === 0 ? (
+        <p className="text-sm text-texto/80">{td.sinProfesionales}</p>
+      ) : recientes.length === 0 ? (
+        <p className="text-sm text-texto/80">{td.prepararVacio}</p>
+      ) : (
+        <>
+          <p className="text-sm text-texto">{td.prepararIntro}</p>
+          <label className={etiqueta + " sm:max-w-sm"}>
+            {td.prepararProfesional}
+            <select value={profesional} onChange={(e) => { setProfesional(e.target.value); setMensaje(""); }} className={campo + " font-normal"}>
+              {profesionales.map(([id, nombre]) => (
+                <option key={id} value={id}>
+                  {nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-sm font-semibold text-oscuro">{td.prepararEntradas}</legend>
+            {recientes.map((e) => (
+              <label key={e.id} className="flex min-h-11 items-center gap-3 text-sm text-oscuro">
+                <input
+                  type="checkbox"
+                  disabled={yaCompartida(e.id)}
+                  checked={yaCompartida(e.id) || elegidas.includes(e.id)}
+                  onChange={(ev) => setElegidas((a) => (ev.target.checked ? [...a, e.id] : a.filter((x) => x !== e.id)))}
+                  className="h-5 w-5"
+                />
+                <span>
+                  {dia(e.ocurrio_en)} · {e.emociones.map((x) => td.emociones[x]).join(", ")} · {e.intensidad}/10
+                  {yaCompartida(e.id) && <span className="ml-2 text-xs text-texto/70">({td.yaCompartida})</span>}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {profesionales.length > 0 && recientes.length > 0 && (
+          <button type="button" disabled={ocupado} onClick={compartir} className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}>
+            {td.prepararBoton}
+          </button>
+        )}
+        <button type="button" onClick={alCerrar} className={botonChico}>
+          {td.cerrarCompartir}
+        </button>
+        {mensaje && (
+          <span role="status" className="text-sm font-semibold text-oscuro">
+            {mensaje}
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
 // Sección completa
 // ---------------------------------------------------------------------------------------------
 export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
@@ -222,6 +376,7 @@ export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
   // entrada -> ids de los profesionales con quienes está compartida
   const [comparticiones, setComparticiones] = useState<Record<string, string[]>>({});
   const [compartiendo, setCompartiendo] = useState<string | null>(null);
+  const [preparando, setPreparando] = useState(false);
   const [errorCompartir, setErrorCompartir] = useState(false);
   const [aviso, setAviso] = useState("");
   const [n, setN] = useState(0);
@@ -278,6 +433,18 @@ export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
     });
   }
 
+  // Compartir varias entradas de una vez con un profesional (Preparar mi sesión).
+  async function compartirVarias(ids: string[], profesional: string) {
+    const { error } = await sb.from("diario_compartidas").insert(ids.map((id) => ({ entrada_id: id, profesional_id: profesional })));
+    if (error) return false;
+    setComparticiones((m) => {
+      const copia = { ...m };
+      for (const id of ids) copia[id] = [...(copia[id] ?? []), profesional];
+      return copia;
+    });
+    return true;
+  }
+
   async function borrar(id: string) {
     const { error } = await sb.from("diario_entradas").delete().eq("id", id);
     setBorrando(null);
@@ -306,7 +473,7 @@ export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
           {td.crisis}
         </p>
         {editando === null && (
-          <div>
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => {
@@ -317,6 +484,11 @@ export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
             >
               {td.nueva}
             </button>
+            {entradas && entradas.length > 0 && (
+              <button type="button" onClick={() => setPreparando((v) => !v)} aria-expanded={preparando} className={botonChico}>
+                {td.prepararTitulo}
+              </button>
+            )}
           </div>
         )}
         {aviso && (
@@ -338,6 +510,12 @@ export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
           }}
         />
       )}
+
+      {preparando && entradas && editando === null && (
+        <PrepararSesion entradas={entradas} comparticiones={comparticiones} ctx={ctx} alCompartir={compartirVarias} alCerrar={() => setPreparando(false)} />
+      )}
+
+      {editando === null && entradas && entradas.length > 0 && <ResumenSemanal entradas={entradas} ctx={ctx} />}
 
       <section className={tarjeta}>
         {entradas === null ? (

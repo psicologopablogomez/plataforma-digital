@@ -1042,6 +1042,13 @@ begin
   select count(*) into n from public.diario_entradas;
   r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'al reactivar al paciente, el profesional NO recupera el acceso por su cuenta\n';
   reset role;
+  -- Compartir varias entradas seguidas genera un solo aviso (migración 20261234)
+  perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.diario_compartidas (entrada_id, profesional_id) select id, p1 from public.diario_entradas where paciente_id = x;
+  reset role;
+  select count(*) into n from public.avisos where usuario_id = p1 and tipo = 'diario_compartido' and leido_en is null;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'compartir varias entradas seguidas genera un solo aviso al profesional\n';
   delete from public.diario_entradas where paciente_id in (x, y);
   delete from public.diario_consentimientos where paciente_id in (x, y);
 

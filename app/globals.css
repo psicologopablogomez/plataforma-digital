@@ -76,3 +76,33 @@ body {
     cursor: not-allowed;
   }
 }
+
+/*
+  Jerarquía de títulos de todo el sitio (fuera de @layer a propósito: así se impone a las clases de tamaño
+  sueltas de cada título y todos quedan iguales). Young Serif solo tiene un peso, por eso sin negrita.
+    h2 = nivel 1 (24 px) · h3 = nivel 2 (20 px) · h4 = nivel 3 (17 px) · el contenido queda en 16 px.
+  Los títulos que ya son más grandes (text-3xl en adelante) y las etiquetas pequeñas en mayúsculas
+  (.uppercase, como las del pie de página) conservan su tamaño y su letra.
+*/
+h2,
+h3,
+h4 {
+  font-family: var(--font-editorial);
+  font-weight: 400;
+  line-height: 1.25;
+}
+h2.uppercase,
+h3.uppercase,
+h4.uppercase {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+h2:not(.uppercase):not([class*="text-3xl"]):not([class*="text-4xl"]) {
+  font-size: 1.5rem;
+}
+h3:not(.uppercase):not([class*="text-2xl"]):not([class*="text-3xl"]) {
+  font-size: 1.25rem;
+}
+h4:not(.uppercase):not([class*="text-2xl"]):not([class*="text-3xl"]) {
+  font-size: 1.0625rem;
+}

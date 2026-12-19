@@ -52,7 +52,7 @@ export default function DiarioPaciente({ paciente, ctx }: { paciente: string; ct
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-bold text-oscuro">{td.titulo}</h4>
+        <h3 className="font-bold text-oscuro">{td.titulo}</h3>
         <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} className={botonChico}>
           {abierto ? td.ocultar : td.mostrar}
         </button>

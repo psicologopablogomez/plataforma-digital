@@ -1952,7 +1952,21 @@
         "compartirTitulo": "Compartir esta entrada con:",
         "compartirAyuda": "Solo pueden leerla; no pueden editarla ni borrarla. Puedes dejar de compartir cuando quieras.",
         "sinProfesionales": "Todavía no tienes profesionales asignados con quienes compartir.",
-        "errorCompartir": "No pudimos cambiar lo compartido. Inténtalo de nuevo."
+        "errorCompartir": "No pudimos cambiar lo compartido. Inténtalo de nuevo.",
+        "resumenTitulo": "Resumen por semana",
+        "resumenAyuda": "Solo conteos y promedios de lo que tú registraste; no es una interpretación ni un diagnóstico.",
+        "semanaDel": "Semana del {inicio} al {fin}",
+        "entradasN": "Entradas: {n}",
+        "promedio": "Intensidad promedio: {p}/10",
+        "prepararTitulo": "Preparar mi sesión",
+        "prepararIntro": "Elige las entradas que quieres llevar a tu próxima sesión y con qué profesional. Se compartirán con él para que pueda leerlas.",
+        "prepararProfesional": "Profesional",
+        "prepararEntradas": "Entradas de los últimos 30 días",
+        "yaCompartida": "ya compartida",
+        "prepararBoton": "Compartir las elegidas",
+        "prepararListo": "Listo: compartiste {n} entradas con {nombre}.",
+        "prepararNinguna": "Elige al menos una entrada que no esté ya compartida.",
+        "prepararVacio": "No tienes entradas de los últimos 30 días."
       }
     },
     "incorporacionEnlace": {
