@@ -189,4 +189,17 @@ select
     and to_regprocedure('public.aplicar_creditos_pendientes(uuid)') is not null
     and not has_function_privilege('authenticated', 'public.aplicar_creditos_pendientes(uuid)', 'execute')
     and pg_get_functiondef('public.acreditar_pago(uuid, uuid)'::regprocedure) like '%aplicar_creditos_pendientes%'
-  ) as o6_cita_pago_previo;
+  ) as o6_cita_pago_previo,
+  -- 20261233: Mi diario emocional (sin lectura para el superadministrador)
+  (
+    to_regclass('public.diario_entradas') is not null
+    and to_regclass('public.diario_compartidas') is not null
+    and to_regclass('public.diario_consentimientos') is not null
+    and (select relrowsecurity from pg_class where oid = 'public.diario_entradas'::regclass)
+    and (select relrowsecurity from pg_class where oid = 'public.diario_compartidas'::regclass)
+    and (select relrowsecurity from pg_class where oid = 'public.diario_consentimientos'::regclass)
+    and not has_table_privilege('anon', 'public.diario_entradas', 'select')
+    and not exists (select 1 from pg_policies where schemaname = 'public' and tablename like 'diario\_%' and (qual ilike '%superadministrador%' or with_check ilike '%superadministrador%'))
+    and exists (select 1 from pg_trigger where tgname = 'diario_quitar_acceso_alta' and not tgisinternal)
+    and exists (select 1 from pg_trigger where tgname = 'diario_avisar_compartida' and not tgisinternal)
+  ) as o7_diario;

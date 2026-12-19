@@ -7,6 +7,7 @@ import { estilosBoton } from "@/components/Button";
 import { Adjuntos, escalaDe, SELECT_MATERIAL, VerRespuestas, type Material, type Respuesta } from "@/components/materiales/comun";
 import { botonChico, campo, etiqueta, plantilla } from "@/components/profesional/estilos";
 import type { ContextoPaciente } from "@/lib/paciente/tipos";
+import SeccionDiario from "./SeccionDiario";
 import { claveDia, formatoDia } from "@/lib/profesional/zona";
 
 const tarjeta = "rounded-2xl border border-oscuro/10 bg-white p-6 shadow-sm sm:p-8";
@@ -102,7 +103,7 @@ function Completar({ m, ctx, alGuardar }: { m: Material; ctx: ContextoPaciente; 
 }
 
 // Recursos y tests: lo que el profesional asignó a esta persona y, aparte, la biblioteca pública.
-export default function SeccionRecursos({ ctx }: { ctx: ContextoPaciente }) {
+function Materiales({ ctx }: { ctx: ContextoPaciente }) {
   const { sb, usuario, tz, idioma, t } = ctx;
   const tr = t.recursos;
   const [materiales, setMateriales] = useState<Material[] | null>(null);
@@ -192,6 +193,33 @@ export default function SeccionRecursos({ ctx }: { ctx: ContextoPaciente }) {
           </Link>
         </div>
       </section>
+    </div>
+  );
+}
+
+// Recursos y tests: los materiales que asigna el profesional y "Mi diario" (autorregistro privado del paciente).
+export default function SeccionRecursos({ ctx }: { ctx: ContextoPaciente }) {
+  const td = ctx.t.diario;
+  const [vista, setVista] = useState<"materiales" | "diario">("materiales");
+  return (
+    <div className="flex flex-col gap-4">
+      <div role="tablist" className="flex flex-wrap gap-2">
+        {(["materiales", "diario"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="tab"
+            aria-selected={vista === v}
+            onClick={() => setVista(v)}
+            className={`min-h-11 rounded-full border px-5 py-2 text-sm font-semibold ${
+              vista === v ? "border-azul bg-azul text-white" : "border-azul text-azul hover:bg-azul hover:text-white"
+            }`}
+          >
+            {v === "materiales" ? td.pestanaMateriales : td.pestanaDiario}
+          </button>
+        ))}
+      </div>
+      {vista === "materiales" ? <Materiales ctx={ctx} /> : <SeccionDiario ctx={ctx} />}
     </div>
   );
 }

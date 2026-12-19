@@ -914,6 +914,137 @@ begin
   select count(*) into n from public.lotes_sesiones where id in ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-0000000000e1') and usadas > 1;
   r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'ningún lote descuenta de más\n';
 
+  -- ===== Mi diario emocional (migración 20261233) =====
+  reset role;
+  insert into public.asignaciones (profesional_id, paciente_id, alta_en) values (p1, x, null), (p2, y, null)
+    on conflict (profesional_id, paciente_id) do update set alta_en = null;
+  insert into public.diario_entradas (id, paciente_id, emociones, intensidad, situacion, pensamiento, texto) values
+    ('00000000-0000-0000-0000-0000000000d1', x, '{tristeza,cansancio}', 6, 'Situación de X', 'Pensamiento de X', 'Texto de X'),
+    ('00000000-0000-0000-0000-0000000000d2', y, '{calma}', 3, 'Situación de Y', 'Pensamiento de Y', 'Texto de Y');
+
+  -- Sin haber aceptado el texto de uso, no se puede escribir en el diario
+  perform set_config('request.jwt.claims', json_build_object('sub', y::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  ok := false;
+  begin insert into public.diario_entradas (paciente_id, emociones, intensidad) values (y, '{calma}', 2); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el diario exige haber aceptado el texto de uso antes de escribir\n';
+  ok := false;
+  begin insert into public.diario_consentimientos (paciente_id, version, es_menor) values (y, 'v1', true); exception when check_violation then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'un menor de edad no puede aceptar sin los datos de quien lo autoriza\n';
+  insert into public.diario_consentimientos (paciente_id, version, es_menor, tutor_nombre, tutor_parentesco) values (y, 'v1', true, 'Madre de Y', 'madre');
+  ok := false;
+  begin insert into public.diario_consentimientos (paciente_id, version) values (x, 'v1'); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'nadie acepta el consentimiento a nombre de otra persona\n';
+  reset role;
+
+  -- Paciente X
+  perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.diario_consentimientos (paciente_id, version) values (x, 'v1');
+  select count(*) into n from public.diario_consentimientos;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'cada persona ve solo su propio consentimiento (el de otro paciente no aparece)\n';
+  insert into public.diario_entradas (paciente_id, emociones, intensidad, texto) values (x, '{alegria}', 8, 'Una entrada nueva');
+  select count(*) into n from public.diario_entradas;
+  r := r || case when n = 2 then 'OK    ' else 'FALLA ' end || E'el paciente ve solo sus entradas (no las de otro paciente)\n';
+  ok := false;
+  begin insert into public.diario_entradas (paciente_id, emociones, intensidad) values (x, '{no_existe}', 5); exception when check_violation then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'solo se aceptan emociones de la lista\n';
+  ok := false;
+  begin insert into public.diario_entradas (paciente_id, emociones, intensidad) values (x, '{calma}', 11); exception when check_violation then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'la intensidad solo va de 0 a 10\n';
+  ok := false;
+  begin insert into public.diario_entradas (paciente_id, emociones, intensidad) values (y, '{calma}', 5); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'no se puede escribir una entrada a nombre de otro paciente\n';
+  update public.diario_entradas set texto = 'Texto editado' where id = '00000000-0000-0000-0000-0000000000d1';
+  select count(*) into n from public.diario_entradas where id = '00000000-0000-0000-0000-0000000000d1' and editado_en is not null;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'al editar una entrada queda marcada como editada\n';
+  update public.diario_entradas set texto = 'Hackeado' where id = '00000000-0000-0000-0000-0000000000d2';
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'no se puede editar la entrada de otro paciente\n';
+  delete from public.diario_entradas where id = '00000000-0000-0000-0000-0000000000d2';
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'no se puede borrar la entrada de otro paciente\n';
+
+  -- Compartir: solo con SUS profesionales y solo entradas propias
+  ok := false;
+  begin insert into public.diario_compartidas (entrada_id, profesional_id) values ('00000000-0000-0000-0000-0000000000d1', p2); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'no se puede compartir con un profesional que no es suyo\n';
+  ok := false;
+  begin insert into public.diario_compartidas (entrada_id, profesional_id) values ('00000000-0000-0000-0000-0000000000d2', p1); exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'no se puede compartir una entrada ajena\n';
+  reset role;
+  select count(*) into n from public.avisos where usuario_id = p1 and tipo = 'diario_compartido';
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'sin compartir, el profesional no recibe ningún aviso\n';
+
+  -- Profesional 1: antes de que X comparta, no ve nada del diario
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.diario_entradas;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional no ve entradas que no le compartieron\n';
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', x::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.diario_compartidas (entrada_id, profesional_id) values ('00000000-0000-0000-0000-0000000000d1', p1);
+  reset role;
+  select count(*) into n from public.avisos where usuario_id = p1 and tipo = 'diario_compartido' and not (datos ? 'texto') and not (datos ? 'situacion');
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'al compartir, el profesional recibe un aviso sin contenido del diario\n';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.diario_entradas;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional ve solo la entrada que le compartieron\n';
+  select count(*) into n from public.diario_entradas where id = '00000000-0000-0000-0000-0000000000d1' and texto = 'Texto editado';
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional ve el contenido actual (con los cambios del paciente)\n';
+  update public.diario_entradas set texto = 'El profesional escribe' where id = '00000000-0000-0000-0000-0000000000d1';
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional no puede editar entradas (solo lectura)\n';
+  delete from public.diario_entradas where id = '00000000-0000-0000-0000-0000000000d1';
+  get diagnostics n = row_count;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el profesional no puede borrar entradas\n';
+  update public.diario_compartidas set visto_en = now();
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'OK    ' else 'FALLA ' end || E'el profesional puede marcar como vista la entrada compartida\n';
+  ok := false;
+  begin update public.diario_compartidas set compartida_en = now() - interval '5 years'; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional no puede cambiar nada más de la compartición\n';
+  ok := false;
+  begin insert into public.diario_compartidas (entrada_id, profesional_id) values ('00000000-0000-0000-0000-0000000000d1', p1); exception when others then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'el profesional no puede compartirse entradas a sí mismo\n';
+  reset role;
+
+  -- Otros: el otro profesional, el superadministrador y quien no ha iniciado sesión no ven nada
+  perform set_config('request.jwt.claims', json_build_object('sub', p2::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.diario_entradas;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'otro profesional no ve nada del diario de este paciente\n';
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.diario_entradas;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el superadministrador NO ve el contenido del diario\n';
+  select count(*) into n from public.diario_compartidas;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'el superadministrador no ve quién comparte con quién\n';
+  reset role;
+  set local role anon;
+  ok := false;
+  begin perform count(*) from public.diario_entradas; exception when insufficient_privilege then ok := true; end;
+  r := r || case when ok then 'OK    ' else 'FALLA ' end || E'sin sesión no se puede leer el diario\n';
+  reset role;
+
+  -- Alta o desvinculación: el profesional pierde el acceso y no reaparece al reasignar
+  update public.asignaciones set alta_en = now() where profesional_id = p1 and paciente_id = x;
+  select count(*) into n from public.diario_compartidas;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'al dar de alta al paciente se quitan las comparticiones con ese profesional\n';
+  update public.asignaciones set alta_en = null where profesional_id = p1 and paciente_id = x;
+  perform set_config('request.jwt.claims', json_build_object('sub', p1::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.diario_entradas;
+  r := r || case when n = 0 then 'OK    ' else 'FALLA ' end || E'al reactivar al paciente, el profesional NO recupera el acceso por su cuenta\n';
+  reset role;
+  delete from public.diario_entradas where paciente_id in (x, y);
+  delete from public.diario_consentimientos where paciente_id in (x, y);
+
   -- ===== Informe =====
   fallas := (length(r) - length(replace(r, 'FALLA', ''))) / 5;
   -- El error deshace todo lo creado arriba; el informe va en el mensaje.

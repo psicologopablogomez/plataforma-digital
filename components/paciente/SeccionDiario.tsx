@@ -1,0 +1,389 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { estilosBoton } from "@/components/Button";
+import { botonChico, campo, etiqueta, plantilla } from "@/components/profesional/estilos";
+import { EMOCIONES, MAX_EMOCIONES, SELECT_ENTRADA, VERSION_DIARIO, type Emocion, type EntradaDiario } from "@/lib/diario/tipos";
+import type { ContextoPaciente } from "@/lib/paciente/tipos";
+import { claveDia, formatoDia, hoyEn, paredAUtc } from "@/lib/profesional/zona";
+
+const tarjeta = "rounded-2xl border border-oscuro/10 bg-white p-6 shadow-sm sm:p-8";
+
+// ---------------------------------------------------------------------------------------------
+// Primer uso: texto de uso del diario (con autorización de un adulto si la persona es menor).
+// ---------------------------------------------------------------------------------------------
+function Consentimiento({ ctx, alAceptar }: { ctx: ContextoPaciente; alAceptar: () => void }) {
+  const tc = ctx.t.diario.consentimiento;
+  const [acepto, setAcepto] = useState(false);
+  const [menor, setMenor] = useState(false);
+  const [tutor, setTutor] = useState("");
+  const [parentesco, setParentesco] = useState("");
+  const [estado, setEstado] = useState<"" | "guardando" | "error">("");
+
+  const completo = acepto && (!menor || (tutor.trim().length >= 2 && parentesco.trim().length >= 2));
+
+  async function aceptar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!completo) {
+      setEstado("error");
+      return;
+    }
+    setEstado("guardando");
+    const { error } = await ctx.sb.from("diario_consentimientos").insert({
+      paciente_id: ctx.usuario.id,
+      version: VERSION_DIARIO,
+      es_menor: menor,
+      tutor_nombre: menor ? tutor.trim().slice(0, 120) : null,
+      tutor_parentesco: menor ? parentesco.trim().slice(0, 60) : null,
+    });
+    if (error && error.code !== "23505") setEstado("error");
+    else alAceptar();
+  }
+
+  return (
+    <form onSubmit={aceptar} className={tarjeta + " flex flex-col gap-4"}>
+      <h3 className="text-lg font-bold text-oscuro">{tc.titulo}</h3>
+      <p role="note" className="rounded-xl bg-naranja/15 p-3 text-sm font-semibold text-oscuro">
+        {tc.borrador}
+      </p>
+      <div tabIndex={0} aria-label={tc.titulo} className="flex max-h-80 flex-col gap-3 overflow-y-auto rounded-xl bg-fondo p-4 text-sm text-texto focus:outline-none focus:ring-2 focus:ring-azul/40">
+        {tc.puntos.map((p) => (
+          <p key={p} className="max-w-none">
+            {p}
+          </p>
+        ))}
+      </div>
+
+      <label className="flex items-start gap-3 text-sm font-semibold text-oscuro">
+        <input type="checkbox" checked={menor} onChange={(e) => setMenor(e.target.checked)} className="mt-1 h-5 w-5" />
+        {tc.soyMenor}
+      </label>
+      {menor && (
+        <div className="flex flex-col gap-3 rounded-xl bg-fondo p-4">
+          <p className="text-sm text-texto/80">{tc.tutorAyuda}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={etiqueta}>
+              {tc.tutorNombre}
+              <input value={tutor} onChange={(e) => setTutor(e.target.value)} maxLength={120} className={campo + " font-normal"} />
+            </label>
+            <label className={etiqueta}>
+              {tc.tutorParentesco}
+              <input value={parentesco} onChange={(e) => setParentesco(e.target.value)} maxLength={60} className={campo + " font-normal"} />
+            </label>
+          </div>
+        </div>
+      )}
+
+      <label className="flex items-start gap-3 text-sm font-semibold text-oscuro">
+        <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} className="mt-1 h-5 w-5" />
+        {tc.acepto}
+      </label>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="submit" disabled={!completo || estado === "guardando"} className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}>
+          {estado === "guardando" ? tc.aceptando : tc.aceptar}
+        </button>
+        {estado === "error" && (
+          <span role="alert" className="text-sm font-medium text-oscuro">
+            {tc.errorAceptar}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Formulario de una entrada (nueva o para editar)
+// ---------------------------------------------------------------------------------------------
+function FormularioEntrada({
+  ctx,
+  entrada,
+  alTerminar,
+  alCancelar,
+}: {
+  ctx: ContextoPaciente;
+  entrada: EntradaDiario | null;
+  alTerminar: () => void;
+  alCancelar: () => void;
+}) {
+  const td = ctx.t.diario;
+  const { tz } = ctx;
+  const fechaInicial = entrada ? claveDia(entrada.ocurrio_en, tz) : hoyEn(tz);
+  const [fecha, setFecha] = useState(fechaInicial);
+  const [emociones, setEmociones] = useState<Emocion[]>(entrada?.emociones ?? []);
+  const [intensidad, setIntensidad] = useState(entrada?.intensidad ?? 5);
+  const [situacion, setSituacion] = useState(entrada?.situacion ?? "");
+  const [pensamiento, setPensamiento] = useState(entrada?.pensamiento ?? "");
+  const [texto, setTexto] = useState(entrada?.texto ?? "");
+  const [estado, setEstado] = useState<"" | "guardando" | "falta" | "error">("");
+
+  const alternar = (e: Emocion) =>
+    setEmociones((a) => (a.includes(e) ? a.filter((x) => x !== e) : a.length >= MAX_EMOCIONES ? a : [...a, e]));
+
+  async function guardar(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (emociones.length === 0) {
+      setEstado("falta");
+      return;
+    }
+    setEstado("guardando");
+    // Si no se cambió el día, se conserva la hora original; si es otro día, se guarda a mediodía de ese día.
+    const ocurrio =
+      entrada && fecha === fechaInicial
+        ? entrada.ocurrio_en
+        : fecha === hoyEn(tz)
+          ? new Date().toISOString()
+          : paredAUtc(fecha, "12:00", tz).toISOString();
+    const datos = { ocurrio_en: ocurrio, emociones, intensidad, situacion: situacion.trim(), pensamiento: pensamiento.trim(), texto: texto.trim() };
+    const { error } = entrada
+      ? await ctx.sb.from("diario_entradas").update(datos).eq("id", entrada.id)
+      : await ctx.sb.from("diario_entradas").insert({ paciente_id: ctx.usuario.id, ...datos });
+    if (error) setEstado("error");
+    else alTerminar();
+  }
+
+  return (
+    <form onSubmit={guardar} className="flex flex-col gap-5 rounded-2xl border border-azul/30 bg-white p-5 shadow-sm">
+      <label className={etiqueta + " sm:max-w-xs"}>
+        {td.cuando}
+        <input type="date" required value={fecha} max={hoyEn(tz)} onChange={(e) => setFecha(e.target.value)} className={campo + " font-normal"} />
+      </label>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-oscuro">{td.queSentiste}</legend>
+        <div className="flex flex-wrap gap-2">
+          {EMOCIONES.map((e) => {
+            const activa = emociones.includes(e);
+            return (
+              <button
+                key={e}
+                type="button"
+                aria-pressed={activa}
+                onClick={() => alternar(e)}
+                className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${
+                  activa ? "border-azul bg-azul text-white" : "border-oscuro/20 bg-white text-oscuro hover:border-azul"
+                }`}
+              >
+                {td.emociones[e]}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs text-texto/70">{td.maxEmociones}</p>
+      </fieldset>
+
+      <label className={etiqueta}>
+        {plantilla(td.intensidad, { n: intensidad })}
+        <input type="range" min={0} max={10} step={1} value={intensidad} onChange={(e) => setIntensidad(Number(e.target.value))} className="h-11 w-full accent-azul sm:max-w-md" />
+        <span className="text-xs font-normal text-texto/70">{td.intensidadAyuda}</span>
+      </label>
+
+      <label className={etiqueta}>
+        {td.situacion}
+        <textarea value={situacion} onChange={(e) => setSituacion(e.target.value)} maxLength={1500} rows={3} className={campo + " font-normal"} />
+      </label>
+      <label className={etiqueta}>
+        {td.pensamiento}
+        <textarea value={pensamiento} onChange={(e) => setPensamiento(e.target.value)} maxLength={1500} rows={3} className={campo + " font-normal"} />
+      </label>
+      <label className={etiqueta}>
+        {td.texto}
+        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={4000} rows={4} className={campo + " font-normal"} />
+      </label>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="submit" disabled={estado === "guardando"} className={estilosBoton("principal", "py-2 disabled:cursor-not-allowed disabled:opacity-60")}>
+          {estado === "guardando" ? td.guardando : td.guardar}
+        </button>
+        <button type="button" onClick={alCancelar} className={botonChico}>
+          {td.cancelar}
+        </button>
+        <span role="alert" className="text-sm font-medium text-oscuro">
+          {estado === "falta" && td.faltaEmocion}
+          {estado === "error" && td.errorGuardar}
+        </span>
+      </div>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sección completa
+// ---------------------------------------------------------------------------------------------
+export default function SeccionDiario({ ctx }: { ctx: ContextoPaciente }) {
+  const { sb, usuario, tz, idioma, t } = ctx;
+  const td = t.diario;
+  const [consentido, setConsentido] = useState<boolean | null>(null);
+  const [entradas, setEntradas] = useState<EntradaDiario[] | null>(null);
+  const [fallo, setFallo] = useState(false);
+  const [editando, setEditando] = useState<"nueva" | EntradaDiario | null>(null);
+  const [borrando, setBorrando] = useState<string | null>(null);
+  const [aviso, setAviso] = useState("");
+  const [n, setN] = useState(0);
+  const recargar = useCallback(() => setN((x) => x + 1), []);
+
+  useEffect(() => {
+    let activo = true;
+    sb.from("diario_consentimientos")
+      .select("version")
+      .eq("paciente_id", usuario.id)
+      .eq("version", VERSION_DIARIO)
+      .then(({ data, error }) => {
+        if (!activo) return;
+        setFallo(Boolean(error));
+        setConsentido(!error && (data?.length ?? 0) > 0);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [sb, usuario.id]);
+
+  useEffect(() => {
+    if (!consentido) return;
+    let activo = true;
+    sb.from("diario_entradas")
+      .select(SELECT_ENTRADA)
+      .eq("paciente_id", usuario.id)
+      .order("ocurrio_en", { ascending: false })
+      .limit(200)
+      .then(({ data, error }) => {
+        if (!activo) return;
+        setFallo(Boolean(error));
+        setEntradas((data as unknown as EntradaDiario[] | null) ?? []);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [sb, usuario.id, consentido, n]);
+
+  async function borrar(id: string) {
+    const { error } = await sb.from("diario_entradas").delete().eq("id", id);
+    setBorrando(null);
+    setAviso(error ? td.errorBorrar : td.borrada);
+    if (!error) recargar();
+  }
+
+  const dia = (iso: string) => formatoDia(claveDia(iso, tz), idioma, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  if (consentido === null) return <p className="text-texto/80">{td.cargando}</p>;
+  if (fallo && !consentido) {
+    return (
+      <p role="alert" className="text-sm font-medium text-oscuro">
+        {td.error}
+      </p>
+    );
+  }
+  if (!consentido) return <Consentimiento ctx={ctx} alAceptar={() => setConsentido(true)} />;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className={tarjeta + " flex flex-col gap-3"}>
+        <h3 className="text-lg font-bold text-oscuro">{td.titulo}</h3>
+        <p className="text-texto">{td.intro}</p>
+        <p role="note" className="rounded-xl bg-naranja/15 p-3 text-sm text-oscuro">
+          {td.crisis}
+        </p>
+        {editando === null && (
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                setAviso("");
+                setEditando("nueva");
+              }}
+              className={estilosBoton("principal", "py-2")}
+            >
+              {td.nueva}
+            </button>
+          </div>
+        )}
+        {aviso && (
+          <p role="status" className="text-sm font-semibold text-oscuro">
+            {aviso}
+          </p>
+        )}
+      </section>
+
+      {editando !== null && (
+        <FormularioEntrada
+          ctx={ctx}
+          entrada={editando === "nueva" ? null : editando}
+          alCancelar={() => setEditando(null)}
+          alTerminar={() => {
+            setEditando(null);
+            setAviso(td.guardada);
+            recargar();
+          }}
+        />
+      )}
+
+      <section className={tarjeta}>
+        {entradas === null ? (
+          <p className="text-texto/80">{td.cargando}</p>
+        ) : fallo ? (
+          <p role="alert" className="text-sm font-medium text-oscuro">
+            {td.error}
+          </p>
+        ) : entradas.length === 0 ? (
+          <p className="text-texto/80">{td.vacio}</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {entradas.map((e) => (
+              <li key={e.id} className="flex flex-col gap-2 border-b border-oscuro/10 pb-4 last:border-b-0">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="font-semibold capitalize text-oscuro">
+                    {dia(e.ocurrio_en)}
+                    {e.editado_en && <span className="ml-2 text-xs font-normal normal-case text-texto/70">· {td.editadaEl}</span>}
+                  </p>
+                  <span className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => { setAviso(""); setEditando(e); }} className={botonChico}>
+                      {td.editar}
+                    </button>
+                    <button type="button" onClick={() => setBorrando(borrando === e.id ? null : e.id)} className={botonChico}>
+                      {td.borrar}
+                    </button>
+                  </span>
+                </div>
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  {e.emociones.map((x) => (
+                    <span key={x} className="rounded-full bg-turquesa/20 px-3 py-1 font-semibold text-oscuro">
+                      {td.emociones[x]}
+                    </span>
+                  ))}
+                  <span className="font-semibold text-oscuro">
+                    {td.intensidadLbl}: {e.intensidad}/10
+                  </span>
+                </p>
+                {e.situacion && (
+                  <p className="whitespace-pre-wrap break-words">
+                    <span className="font-semibold text-oscuro">{td.situacionLbl}: </span>
+                    {e.situacion}
+                  </p>
+                )}
+                {e.pensamiento && (
+                  <p className="whitespace-pre-wrap break-words">
+                    <span className="font-semibold text-oscuro">{td.pensamientoLbl}: </span>
+                    {e.pensamiento}
+                  </p>
+                )}
+                {e.texto && <p className="whitespace-pre-wrap break-words">{e.texto}</p>}
+                {borrando === e.id && (
+                  <div className="flex flex-wrap items-center gap-3 rounded-xl bg-fondo p-3">
+                    <p className="text-sm font-semibold text-oscuro">{td.confirmarBorrar}</p>
+                    <button type="button" onClick={() => borrar(e.id)} className={estilosBoton("principal", "py-2")}>
+                      {td.siBorrar}
+                    </button>
+                    <button type="button" onClick={() => setBorrando(null)} className={botonChico}>
+                      {td.cancelar}
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
