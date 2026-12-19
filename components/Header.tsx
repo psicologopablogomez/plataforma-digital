@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { site } from "@/config/site";
 import { hayEvento, type Dictionary, type Locale } from "@/lib/i18n";
 import type { Pais } from "@/lib/paises";
 import CrisisButton from "./CrisisButton";
 import LanguageSwitch from "./LanguageSwitch";
+import LogoAnimado from "./LogoAnimado";
 
 // Encabezado de todas las páginas: nombre, menú, idioma, crisis, agenda y Mi espacio.
 export default function Header({
@@ -19,6 +20,14 @@ export default function Header({
   paises: { principales: Pais[]; otros: Pais[] };
 }) {
   const [abierto, setAbierto] = useState(false);
+  // El logo se ve grande arriba de la página y se encoge al bajar, para no quitar espacio al contenido.
+  const [bajo, setBajo] = useState(false);
+  useEffect(() => {
+    const alMover = () => setBajo(window.scrollY > 40);
+    alMover();
+    window.addEventListener("scroll", alMover, { passive: true });
+    return () => window.removeEventListener("scroll", alMover);
+  }, []);
 
   const menu = [
     { href: `/${lang}`, texto: t.nav.inicio },
@@ -34,13 +43,14 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-40 border-b border-oscuro/10 bg-fondo/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-1">
         <Link
           href={`/${lang}`}
           aria-label={t.encabezado.irInicio}
-          className="inline-flex min-h-11 items-center text-lg font-bold tracking-tight text-oscuro hover:text-azul"
+          className="inline-flex min-h-11 items-center"
         >
-          {site.name}
+          <LogoAnimado className={`transition-all duration-300 ${bajo ? "h-16 w-16 xl:h-20 xl:w-20" : "h-24 w-24 xl:h-28 xl:w-28"}`} />
+          <span className="sr-only">{site.name}</span>
         </Link>
 
         <nav className="hidden items-center gap-4 text-sm font-medium xl:flex">
